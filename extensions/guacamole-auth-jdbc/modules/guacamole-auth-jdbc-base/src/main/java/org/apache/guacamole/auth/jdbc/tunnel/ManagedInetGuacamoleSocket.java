@@ -59,8 +59,15 @@ public class ManagedInetGuacamoleSocket extends InetGuacamoleSocket {
 
     @Override
     public void close() throws GuacamoleException {
-        super.close();
-        socketClosedTask.run();
+
+        // Always run cleanup, even if the socket fails to close
+        try {
+            super.close();
+        }
+        finally {
+            socketClosedTask.run();
+        }
+
     }
     
 }
