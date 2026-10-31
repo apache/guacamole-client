@@ -62,6 +62,7 @@ public class LocalEnvironment implements Environment {
         "kubernetes",
         "rdp",
         "serial",
+        "spice",
         "ssh",
         "telnet",
         "vnc",
