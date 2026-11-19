@@ -24,7 +24,6 @@ import com.google.inject.Provider;
 import com.google.inject.Singleton;
 import java.net.URI;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
@@ -202,6 +201,9 @@ public class AuthenticationProviderService implements SSOAuthenticationProviderS
                 .queryParam("redirect_uri", confService.getRedirectURI())
                 .queryParam("nonce", nonceService.generate(confService.getMaxNonceValidity() * 60000L));
 
+        OpenIDAuthenticationSession session = new OpenIDAuthenticationSession(
+                    confService.getMaxPKCEVerifierValidity() * 60000L);
+
         if (! confService.isImplicitFlow() && confService.isPKCERequired()) {
             String codeVerifier = PKCEUtil.generateCodeVerifier();
             String codeChallenge;
@@ -214,15 +216,15 @@ public class AuthenticationProviderService implements SSOAuthenticationProviderS
             }
 
             // Store verifier for authenticateUser
-            OpenIDAuthenticationSession session = new OpenIDAuthenticationSession(codeVerifier,
-                        confService.getMaxPKCEVerifierValidity() * 60000L);
-            String identifier = IdentifierGenerator.generateIdentifier();
-            sessionManager.defer(session, identifier);
-
             builder.queryParam("code_challenge", codeChallenge)
-                    .queryParam("code_challenge_method", "S256")
-                    .queryParam(AUTH_SESSION_QUERY_PARAM, identifier);
+                    .queryParam("code_challenge_method", "S256");
+
+            session.putVerifier(codeVerifier);
         }
+
+        String identifier = IdentifierGenerator.generateIdentifier();
+        sessionManager.defer(session, identifier);
+        builder.queryParam(AUTH_SESSION_QUERY_PARAM, identifier);
 
         return builder.build();
     }
