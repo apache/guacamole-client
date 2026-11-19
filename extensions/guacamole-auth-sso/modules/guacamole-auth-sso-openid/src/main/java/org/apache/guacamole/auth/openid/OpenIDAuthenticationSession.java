@@ -27,11 +27,6 @@ import org.apache.guacamole.net.auth.AuthenticationSession;
 public class OpenIDAuthenticationSession extends AuthenticationSession {
 
     /**
-     * The PKCE challenge verifier.
-     */
-    private final String verifier;
-
-    /**
      * Creates a new AuthenticationSession representing an in-progress OpenID
      * authentication attempt.
      *
@@ -39,9 +34,18 @@ public class OpenIDAuthenticationSession extends AuthenticationSession {
      *     The number of milliseconds that may elapse before this session must
      *     be considered invalid.
      */
-    public OpenIDAuthenticationSession(String verifier, long expires) {
+    public OpenIDAuthenticationSession(long expires) {
         super(expires);
-        this.verifier = verifier;
+    }
+
+    /**
+     * Store in PKCE verifier in the AuthenticationSession session map.
+     *
+     * @param verifier
+     *     The PKCE challenge verifier to be stored
+     */
+    public void putVerifier(String verifier) {
+        put("verifier", verifier);
     }
 
     /**
@@ -51,7 +55,7 @@ public class OpenIDAuthenticationSession extends AuthenticationSession {
      *     The PKCE verifier
      */
     public String getVerifier() {
-        return verifier;
+        return getString("verifier");
     }
 }
 
