@@ -19,24 +19,14 @@
 
 package org.apache.guacamole.auth.saml.acs;
 
+import java.util.Map;
+
 import org.apache.guacamole.net.auth.AuthenticationSession;
 
 /**
  * Representation of an in-progress SAML authentication attempt.
  */
 public class SAMLAuthenticationSession extends AuthenticationSession {
-
-    /**
-     * The request ID of the SAML request associated with the authentication
-     * attempt.
-     */
-    private final String requestId;
-
-    /**
-     * The identity asserted by the SAML IdP, or null if authentication has not
-     * yet completed successfully.
-     */
-    private AssertedIdentity identity = null;
 
     /**
      * Creates a new AuthenticationSession representing an in-progress SAML
@@ -51,8 +41,7 @@ public class SAMLAuthenticationSession extends AuthenticationSession {
      *     be considered invalid.
      */
     public SAMLAuthenticationSession(String requestId, long expires) {
-        super(expires);
-        this.requestId = requestId;
+        super(Map.of("requestId", requestId), expires);
     }
 
     /**
@@ -64,7 +53,9 @@ public class SAMLAuthenticationSession extends AuthenticationSession {
      */
     @Override
     public boolean isValid() {
-        return super.isValid() && (identity == null || identity.isValid());
+        Object identity = get("identity");
+        return super.isValid() && (!(identity instanceof AssertedIdentity) ||
+                identity == null || ((AssertedIdentity) identity).isValid());
     }
 
     /**
@@ -76,7 +67,7 @@ public class SAMLAuthenticationSession extends AuthenticationSession {
      *     authentication attempt.
      */
     public String getRequestID() {
-        return requestId;
+        return getString("requestId");
     }
 
     /**
@@ -87,7 +78,7 @@ public class SAMLAuthenticationSession extends AuthenticationSession {
      *     The identity asserted by the SAML IdP.
      */
     public void setIdentity(AssertedIdentity identity) {
-        this.identity = identity;
+        put("identity", identity);
     }
 
     /**
@@ -99,7 +90,8 @@ public class SAMLAuthenticationSession extends AuthenticationSession {
      *     not yet completed successfully.
      */
     public AssertedIdentity getIdentity() {
-        return identity;
+        Object identity = get("identity");
+        return identity instanceof AssertedIdentity ? (AssertedIdentity) identity : null;
     }
 
 }
