@@ -19,17 +19,13 @@
 
 package org.apache.guacamole.auth.ssl;
 
+import java.util.Map;
 import org.apache.guacamole.net.auth.AuthenticationSession;
 
 /**
  * Representation of an in-progress SSL/TLS authentication attempt.
  */
 public class SSLAuthenticationSession extends AuthenticationSession {
-
-    /**
-     * The identity asserted by the external SSL termination service.
-     */
-    private final String identity;
 
     /**
      * Creates a new AuthenticationSession representing an in-progress SSL/TLS
@@ -44,8 +40,7 @@ public class SSLAuthenticationSession extends AuthenticationSession {
      *     be considered invalid.
      */
     public SSLAuthenticationSession(String identity, long expires) {
-        super(expires);
-        this.identity = identity;
+        super(Map.of("identity", identity), expires);
     }
 
     /**
@@ -58,7 +53,7 @@ public class SSLAuthenticationSession extends AuthenticationSession {
      *     The identity asserted by the external SSL termination service.
      */
     public String getIdentity() {
-        return identity;
+        return getString("identity");
     }
 
 }
