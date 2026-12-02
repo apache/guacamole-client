@@ -25,133 +25,162 @@ import java.util.Map;
 import org.apache.guacamole.net.auth.AuthenticationSession;
 
 /**
- * Representation of an in-progress OpenID authentication attempt.
+ * Representation of an in-progress single sign-on (SSO) authentication attempt.
+ *
+ * This class extends AuthenticationSession with an arbitrary session data
+ * store and an optional callback that can be used by an AuthenticationProvider
+ * to determine whether the session remains valid.
  */
 public class SSOAuthenticationSession extends AuthenticationSession {
-    /**
-     * A Map of Arbitrary session data
-     */
-    private final Map<String, Object> session;
 
     /**
-     * A function that can be provider by the AuthenicationProvider to
-     * determine is the session is still valid. It receives the session
-     * data as a Map<String, Object>
+     * Arbitrary session data associated with this authentication session.
+     */
+    private final Map<String, Object> sessionData;
+
+    /**
+     * Callback provided by the AuthenticationProvider that determines whether
+     * this session remains valid based on the current session data.
+     *
+     * The callback receives the session data map and must return true if the
+     * session should continue to be considered valid.
      */
     private Predicate<Map<String, Object>> validCallback;
 
     /**
-     * Creates a new AuthenticationSession representing an in-progress
+     * Creates a new SSOAuthenticationSession representing an in-progress
      * authentication attempt.
      *
-     * @param session
-     *     A Map of the session data to be stored
-     * 
+     * @param sessionData
+     *     A map containing the session data that should be associated with
+     *     this authentication session.
+     *
      * @param expires
-     *     The number of milliseconds that may elapse before this session must
+     *     The number of milliseconds that may elapse before this session will
      *     be considered invalid.
      */
-    public SSOAuthenticationSession(Map<String,Object> session, long expires) {
+    public SSOAuthenticationSession(Map<String,Object> sessionData, long expires) {
         super(expires);
-        this.session = new ConcurrentHashMap<>(session);
+        this.sessionData = new ConcurrentHashMap<>(sessionData);
     }
 
     /**
-     * Creates a new AuthenticationSession representing an in-progress
+     * Creates a new SSOAuthenticationSession representing an in-progress
      * authentication attempt.
-     * 
+     *
+     * The session is initialized with an empty session data map.
+     *
      * @param expires
-     *     The number of milliseconds that may elapse before this session must
+     *     The number of milliseconds that may elapse before this session will
      *     be considered invalid.
      */
     public SSOAuthenticationSession(long expires) {
         this(new ConcurrentHashMap<>(), expires);
     }
-    
+
     /**
-     * Returns the stored session data
+     * Returns the session data associated with this authentication session.
      *
      * @return
-     *     The session data, can be null
+     *     The map containing all session-specific data.
      */
     public Map<String, Object> getSession() {
-        return session;
+        return sessionData;
     }
 
     /**
-     * Returns an Object stored in the session data
+     * Returns the session data object identified by the given key, or null
+     * if no such object exists.
      *
      * @param key
-     *     The key of the object to return in the concurrent map
-     * 
+     *     The key of the object to return in the concurrent map.
+     *
      * @return
-     *     The object in the session, can be null
+     *     The session data object associated with the given key, or null if
+     *     no value exists for that key.
      */
     public Object get(String key) {
-        return session.get(key);
+        return sessionData.get(key);
     }
 
     /**
-     * Returns a String stored in the session data
-     * 
+     * Returns the session data value associated with the specified key as a
+     * String.
+     *
+     * If a value exists, its String representation is returned using
+     * Object.toString().
+     *
      * @param key
-     *     The key of the object to return in the concurrent map
+     *     The key identifying the session data value to return.
      *
      * @return
-     *     The object in the session, can be null
+     *     The String representation of the associated value, or null if no
+     *     value exists for the given key.
      */
     public String getString(String key) {
-        Object obj = session.get(key);
+        Object obj = sessionData.get(key);
         return obj == null ? null : obj.toString();
     }
 
     /**
-     * Put or overwrites an object in the session
+     * Stores or replaces a session data value associated with the specified
+     * key.
      * 
-     * @param key
-     *     The key of the object to return in the concurrent map
-     * 
-     * @param value
-     *     The Object to put into the concurrent map
+     * If the supplied key is null, no action is taken.
      *
-     * @return
-     *     The object in the session, can be null
+     * If the supplied value is null, any existing value associated with the
+     * key is removed from the session.
+     *
+     * @param key
+     *     The key with which the value should be associated.
+     *
+     * @param value
+     *     The value to store within the session data map, or null to remove
+     *     any existing value associated with the key.
      */
     public void put(String key, Object value) {
         if (key != null) {
             if (value == null)
-                session.remove(key);
+                sessionData.remove(key);
             else
-                session.put(key, value);
+                sessionData.put(key, value);
         }
     }
 
     /**
-      * Allows the authenticationProvider to supply a callback to identify 
-     * conditions of valid sessions. The callback receives the session map.
-     * 
+     * Sets the callback used to determine whether this session remains valid.
+     *
+     * The supplied Predicate receives the current session data map and must
+     * return true if the session should be considered valid.
+     *
      * @param validCallback
-     *     A Predicate that receives the session map. It can be written like
-     *     
-     *         session.setValidCallback(session -> {
-     *             Object identity = session.get("id");
-     *             return identity != null && !identity.toString().isEmpty(); 
-     *         })
+     *     A Predicate that evaluates the current session data and returns
+     *     true if the session remains valid.
+     *
+     *     Example:
+     *
+     *         session.setValidCallback(sessionData -> {
+     *             Object identity = sessionData.get("id");
+     *             return identity != null && !identity.toString().isEmpty();
+     *         });
      */
     public void setValidCallback(Predicate<Map<String, Object>> validCallback) {
         this.validCallback = validCallback;
     }
 
     /**
-     * Returns whether this authentication session is still valid (has not yet
-     * expired) and an authenicationProvider supplied callback returns valid
-     * 
+     * Returns whether this authentication session is currently valid.
+     *
+     * A session is considered valid only if it has not expired and either no
+     * validation callback has been provided or the configured validation
+     * callback returns true.
+     *
      * @return
-     *     Returns true if is still valid, false if it has
-     *     expired or authenicationProvider callback is false.
+     *     true if the session has not expired and passes all configured
+     *     validation checks, otherwise false.
      */
     @Override
     public boolean isValid() {
-        return super.isValid() && (validCallback == null || validCallback.test(session));
-    }    
+        return super.isValid() && (validCallback == null || validCallback.test(sessionData));
+    }
 }
