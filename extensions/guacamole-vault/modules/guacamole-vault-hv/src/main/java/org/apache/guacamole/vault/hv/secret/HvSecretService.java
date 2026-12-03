@@ -208,7 +208,7 @@ public class HvSecretService implements VaultSecretService {
         // An ordered array of non null HvClients
         final List<HvClient> clients = hvClientProvider.getHvClients(userContext, connectable);
         if (clients.isEmpty()) {
-            return null;
+            return CompletableFuture.completedFuture(null);
         }
 
         // Use a key including GUAC_USERNAME, to at least prevent a user stealing the
@@ -255,7 +255,7 @@ public class HvSecretService implements VaultSecretService {
             return client.getSecret(name, "", name.substring(0, name.lastIndexOf('/')));
         }
         else {
-            return null;
+            return CompletableFuture.completedFuture(null);
         }
     }
 
