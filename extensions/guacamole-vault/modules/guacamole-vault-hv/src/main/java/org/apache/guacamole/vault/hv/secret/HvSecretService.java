@@ -57,6 +57,14 @@ public class HvSecretService implements VaultSecretService {
     private static final Logger logger = LoggerFactory.getLogger(HvSecretService.class);
 
     /**
+     * Matches HashiCorp Vault tokens, including supported token modifiers.
+     */
+    private static final Pattern VAULT_TOKEN_PATTERN = Pattern.compile(
+            "\\$\\{(" + HvClient.VAULT_TOKEN_PREFIX +
+            "(?:[^{}:]|:(?!(?:LOWER|UPPER|OPTIONAL)(?=\\}))|\\{(?:[^{}]|\\{[^{}]*\\})*\\})+" +
+            ")(:(?:(LOWER|UPPER|OPTIONAL))(?=\\}))?\\}");
+
+    /**
      * Provider for HV client instances.
      */
     private final HvClientProvider hvClientProvider;
@@ -306,11 +314,6 @@ public class HvSecretService implements VaultSecretService {
             return tokens;
         }
 
-        // Remove optional token parameter modifier and match only our own tokens
-        final Pattern tokenPattern = Pattern.compile("\\$\\{(" + HvClient.VAULT_TOKEN_PREFIX  +
-                "(?:[^{}:]|:(?!(?:LOWER|UPPER|OPTIONAL)(?=\\}))|\\{(?:[^{}]|\\{[^{}]*\\})*\\})+" +
-                ")(:(?:(LOWER|UPPER|OPTIONAL))(?=\\}))?\\}");
-
         // To keep the tokens for the same connection associated with each other in the
         // cache, for tokens that might create a confusion, we cache them with a shared
         // key
@@ -321,7 +324,7 @@ public class HvSecretService implements VaultSecretService {
 
         final Map<String, String> parameters = config.getParameters();
         for (final Map.Entry<String, String> entry : parameters.entrySet()) {
-            final Matcher tokenMatcher = tokenPattern.matcher(entry.getValue());
+            final Matcher tokenMatcher = VAULT_TOKEN_PATTERN.matcher(entry.getValue());
             while (tokenMatcher.find()) {
                 final String notation = tokenMatcher.group(1);
                 final String finalName = prepareToken(notation, userContext, config, filter);
