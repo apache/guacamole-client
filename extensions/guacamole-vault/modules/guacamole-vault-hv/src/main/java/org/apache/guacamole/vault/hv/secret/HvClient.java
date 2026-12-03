@@ -33,6 +33,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
@@ -92,6 +93,36 @@ public class HvClient {
      * Logger for this class.
      */
     private static final Logger logger = LoggerFactory.getLogger(HvClient.class);
+
+    /**
+     * Counter used to give renewal threads distinct names.
+     */
+    private static final AtomicInteger VAULT_RENEWAL_THREAD_ID = new AtomicInteger();
+
+    /**
+     * Shared scheduler for token renewal across all Vault clients.
+     */
+    private static final ThreadPoolTaskScheduler VAULT_RENEWAL_SCHEDULER =
+            createVaultRenewalScheduler();
+
+    /**
+     * Creates the application-wide scheduler used by Vault clients.
+     *
+     * @return
+     *     An initialized scheduler with a bounded pool of daemon threads.
+     */
+    private static ThreadPoolTaskScheduler createVaultRenewalScheduler() {
+        final ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(4);
+        scheduler.setThreadFactory(task -> {
+            final Thread thread = new Thread(task,
+                    "vault-renewal-" + VAULT_RENEWAL_THREAD_ID.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        });
+        scheduler.initialize();
+        return scheduler;
+    }
 
     /**
      * ObjectMapper for this class.
@@ -171,15 +202,9 @@ public class HvClient {
             authentication = new TokenAuthentication("s.ThisTokenWontWork");
         }
 
-        // Create a task scheduler for our token renewal
-        final ThreadPoolTaskScheduler taskscheduler = new ThreadPoolTaskScheduler();
-        taskscheduler.setPoolSize(1);
-        taskscheduler.setThreadNamePrefix("vault-renewal-");
-        taskscheduler.initialize();
-
         // Session manager to automatically renew tokens before expiration
         final TtlAwareSessionManager sessionManager = new TtlAwareSessionManager(authentication,
-                restTemplate, taskscheduler, vaultInfo.getTokenRenewalDelay());
+                restTemplate, VAULT_RENEWAL_SCHEDULER, vaultInfo.getTokenRenewalDelay());
 
         this.vaultTemplate = new VaultTemplate(endpoint, requestFactory, sessionManager);
 
