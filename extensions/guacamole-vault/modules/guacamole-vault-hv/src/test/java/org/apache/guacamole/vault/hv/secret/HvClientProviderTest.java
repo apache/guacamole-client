@@ -31,6 +31,8 @@ import org.apache.guacamole.GuacamoleException;
 import org.apache.guacamole.net.auth.Connection;
 import org.apache.guacamole.net.auth.ConnectionGroup;
 import org.apache.guacamole.net.auth.Directory;
+import org.apache.guacamole.net.auth.Identifiable;
+import org.apache.guacamole.net.auth.User;
 import org.apache.guacamole.net.auth.UserContext;
 import org.apache.guacamole.vault.hv.conf.HvAttributeService;
 import org.apache.guacamole.vault.hv.conf.HvConfigurationService;
@@ -176,6 +178,113 @@ public class HvClientProviderTest {
                 createdVaultInfos.get(0).getVaultUri());
     }
 
+    /**
+     * Verify user Vault configuration is rejected when disabled globally.
+     *
+     * @throws GuacamoleException
+     *     If the provider cannot inspect the configuration.
+     */
+    @Test
+    public void testUserVaultConfigRequiresGlobalOptIn() throws GuacamoleException {
+        final Map<String, String> connectableAttributes = new HashMap<>();
+        connectableAttributes.put(HvAttributeService.HV_USER_CONFIG_ENABLED_ATTRIBUTE,
+                HvAttributeService.TRUTH_VALUE);
+        final ConnectionGroup connectable = createGroup(connectableAttributes, null);
+        final HvClientProvider provider = new HvClientProvider(
+                createConfigurationService(false), vaultInfo -> {
+                    throw new AssertionError("Disabled user configuration must not create a client");
+                });
+
+        assertNull(provider.getUserHvClient(null, connectable));
+    }
+
+    /**
+     * Verify user Vault configuration is rejected unless enabled for the connectable.
+     *
+     * @throws GuacamoleException
+     *     If the provider cannot inspect the configuration.
+     */
+    @Test
+    public void testUserVaultConfigRequiresConnectableOptIn() throws GuacamoleException {
+        final ConnectionGroup connectable = createGroup(Collections.emptyMap(), null);
+        final HvClientProvider provider = new HvClientProvider(
+                createConfigurationService(true), vaultInfo -> {
+                    throw new AssertionError("Connectable without opt-in must not create a client");
+                });
+
+        assertNull(provider.getUserHvClient(null, connectable));
+    }
+
+    /**
+     * Verify user Vault settings are loaded when both opt-in gates are enabled.
+     *
+     * @throws GuacamoleException
+     *     If the provider cannot inspect the configuration.
+     */
+    @Test
+    public void testUserVaultConfigLoadsWhenBothOptInsAreEnabled()
+            throws GuacamoleException {
+        final Map<String, String> connectableAttributes = new HashMap<>();
+        connectableAttributes.put(HvAttributeService.HV_USER_CONFIG_ENABLED_ATTRIBUTE,
+                HvAttributeService.TRUTH_VALUE);
+        final ConnectionGroup connectable = createGroup(connectableAttributes, null);
+
+        final Map<String, String> userAttributes = new HashMap<>();
+        userAttributes.put(HvAttributeService.HV_URI_ATTRIBUTE, "https://user.example");
+        userAttributes.put(HvAttributeService.HV_TOKEN_ATTRIBUTE, "user-token");
+        final User user = createProxy(User.class, (proxy, method, args) -> {
+            if ("getIdentifier".equals(method.getName())) {
+                return "test-user";
+            }
+            if ("getAttributes".equals(method.getName())) {
+                return userAttributes;
+            }
+            throw new UnsupportedOperationException(method.getName());
+        });
+
+        final Directory<User> underlyingUserDirectory = createDirectoryProxy(
+                (proxy, method, args) -> {
+                    if ("get".equals(method.getName())) {
+                        assertEquals("test-user", args[0]);
+                        return user;
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                });
+        final HvDirectory<User> userDirectory = new HvDirectory<User>(underlyingUserDirectory) {
+            @Override
+            protected User wrap(final User underlyingUser) {
+                return underlyingUser;
+            }
+        };
+        final UserContext userContext = createProxy(UserContext.class, (proxy, method, args) -> {
+            if ("self".equals(method.getName())) {
+                return user;
+            }
+            if ("getUserDirectory".equals(method.getName())) {
+                return userDirectory;
+            }
+            throw new UnsupportedOperationException(method.getName());
+        });
+
+        final List<VaultInfo> createdVaultInfos = new ArrayList<>();
+        final HvConfigurationService configurationService = createConfigurationService(true);
+        final HvClientProvider provider = new HvClientProvider(configurationService,
+                vaultInfo -> {
+                    createdVaultInfos.add(vaultInfo);
+                    try {
+                        return new TestHvClient(vaultInfo);
+                    }
+                    catch (GuacamoleException e) {
+                        throw new AssertionError("Could not create test Vault client", e);
+                    }
+                });
+
+        assertNotNull(provider.getUserHvClient(userContext, connectable));
+        assertEquals(1, createdVaultInfos.size());
+        assertEquals(URI.create("https://user.example"),
+                createdVaultInfos.get(0).getVaultUri());
+    }
+
     private UserContext createUserContext(
             final Directory<ConnectionGroup> underlyingDirectory) {
         final HvDirectory<ConnectionGroup> connectionGroupDirectory =
@@ -229,6 +338,11 @@ public class HvClientProviderTest {
     }
 
     private HvConfigurationService createConfigurationService() {
+        return createConfigurationService(false);
+    }
+
+    private HvConfigurationService createConfigurationService(
+            final boolean allowUserConfig) {
         return new HvConfigurationService() {
             @Override
             public int getConnectionTimeout() {
@@ -249,12 +363,18 @@ public class HvClientProviderTest {
             public int getVaultCacheLifetime() {
                 return DEFAULT_CACHE_LIFETIME;
             }
+
+            @Override
+            public boolean allowUserConfig() {
+                return allowUserConfig;
+            }
         };
     }
 
     @SuppressWarnings("unchecked")
-    private Directory<ConnectionGroup> createDirectoryProxy(final InvocationHandler handler) {
-        return (Directory<ConnectionGroup>) Proxy.newProxyInstance(
+    private <T extends Identifiable> Directory<T> createDirectoryProxy(
+            final InvocationHandler handler) {
+        return (Directory<T>) Proxy.newProxyInstance(
                 Directory.class.getClassLoader(), new Class<?>[] { Directory.class }, handler);
     }
 
