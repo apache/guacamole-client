@@ -258,23 +258,23 @@ public class HvClientProvider {
                     break;
                 }
 
-                // If the current connection group has HV configuration attributes
-                // set to a non-empty value, return immediately
+                // If this group has Vault configuration, use it. Otherwise,
+                // continue searching its parent groups.
                 final Map<String, String> hvConfig = group.getAttributes();
+                final String vaultUri = hvConfig.get(HvAttributeService.HV_URI_ATTRIBUTE);
 
-                if (hvConfig.get(HvAttributeService.HV_URI_ATTRIBUTE) == null) {
-                    break;
+                if (vaultUri != null) {
+                    final VaultInfo vaultInfo = confService.new VaultInfo(
+                            URI.create(vaultUri),
+                            hvConfig.get(HvAttributeService.HV_TOKEN_ATTRIBUTE),
+                            hvConfig.get(HvAttributeService.HV_USERNAME_ATTRIBUTE),
+                            hvConfig.get(HvAttributeService.HV_PASSWORD_ATTRIBUTE));
+
+                    client = getHvClient(vaultInfo);
                 }
-                final VaultInfo vaultInfo = confService.new VaultInfo(
-                        URI.create(hvConfig.get(HvAttributeService.HV_URI_ATTRIBUTE)),
-                        hvConfig.get(HvAttributeService.HV_TOKEN_ATTRIBUTE),
-                        hvConfig.get(HvAttributeService.HV_USERNAME_ATTRIBUTE),
-                        hvConfig.get(HvAttributeService.HV_PASSWORD_ATTRIBUTE));
 
-                client = getHvClient(vaultInfo);
-
-                // Otherwise, keep searching up the tree until an appropriate
-                // configuration is found
+                // Otherwise, continue searching up the tree until an appropriate
+                // configuration is found.
                 parentIdentifier = group.getParentIdentifier();
             }
         }
