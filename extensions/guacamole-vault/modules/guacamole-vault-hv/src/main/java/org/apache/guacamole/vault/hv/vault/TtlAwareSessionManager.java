@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.springframework.core.ParameterizedTypeReference;
@@ -198,9 +199,9 @@ public final class TtlAwareSessionManager implements SessionManager {
                 final long delay = calculateDelayUntilRenewal(tokenInfo.ttlSeconds);
 
                 if (delay <= 0) {
-                    // Token is already past renewal threshold; renew immediately
-                    logger.debug("Token is past renewal threshold, renewing immediately");
-                    renewTokenAsync();
+                    // Schedule immediate renewal to avoid re-entering this method.
+                    logger.debug("Token is past renewal threshold, scheduling renewal immediately");
+                    scheduledRenewal.set(scheduler.schedule(this::renewTokenAsync, Instant.now()));
                 }
                 else {
                     logger.debug("Scheduling token renewal in {} ms", delay);
@@ -310,8 +311,15 @@ public final class TtlAwareSessionManager implements SessionManager {
      * @return The delay in milliseconds until renewal should occur.
      */
     private long calculateDelayUntilRenewal(final long ttlSeconds) {
-        final long expiryTime = System.currentTimeMillis() + (ttlSeconds * 1000);
-        final long delay = expiryTime - renewalDelayMillis - System.currentTimeMillis();
+        if (ttlSeconds <= 0) {
+            return 0;
+        }
+
+        final long ttlMillis = TimeUnit.SECONDS.toMillis(ttlSeconds);
+        final long leadMillis = Math.min(
+                Math.max(0L, renewalDelayMillis),
+                ttlMillis / 2);
+        final long delay = ttlMillis - leadMillis;
 
         logger.debug("Calculated renewal delay: {} ms for token with TTL: {} seconds", delay, ttlSeconds);
 
@@ -390,7 +398,13 @@ public final class TtlAwareSessionManager implements SessionManager {
             logger.error("Non-recoverable error during token renewal: {}", e.getMessage());
             stopScheduling();
             return;
-        }            
+        }
+
+        if (tokenInfo.ttlSeconds == 0) {
+            logger.info("Renewed token has TTL zero. Stopping renewal for non-expiring token");
+            setSessionToken(newToken);
+            return;
+        }
 
         final long delay = calculateDelayUntilRenewal(tokenInfo.ttlSeconds);
         if (delay <= 0) {
