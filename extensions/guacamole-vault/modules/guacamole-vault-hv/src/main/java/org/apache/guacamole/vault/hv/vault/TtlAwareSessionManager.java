@@ -251,57 +251,105 @@ public final class TtlAwareSessionManager implements SessionManager {
      * @throws VaultException If the token lookup fails.
      */
     private TokenInfo getTokenInfo(final VaultToken token) {
-        final long ttlSeconds;
-        final boolean isRenewable;
-
         if (token instanceof LoginToken) {
             final LoginToken loginToken = (LoginToken) token;
             final Duration leaseDuration = loginToken.getLeaseDuration();
-            ttlSeconds = leaseDuration != null ? leaseDuration.getSeconds() : 0;
-            isRenewable = loginToken.isRenewable();
+            if (leaseDuration != null) {
+                if (leaseDuration.isNegative()) {
+                    throw new VaultException("Token lookup failed: negative lease duration");
+                }
 
-            logger.debug("Token is already a LoginToken. TTL: {}, Renewable: {}", ttlSeconds, isRenewable);
-        }
-        else {
-            logger.debug("Looking up token information");
+                final long ttlSeconds = leaseDuration.isZero()
+                        ? 0
+                        : Math.max(1, leaseDuration.getSeconds());
+                final boolean isRenewable = loginToken.isRenewable();
 
-            final HttpHeaders headers = new HttpHeaders();
-            headers.set("X-Vault-Token", token.getToken());
-            final HttpEntity<String> requestEntity = new HttpEntity<>(headers);
-
-            final ResponseEntity<Map<String, Object>> response;
-            try {
-                response = restOperations.exchange(
-                        "/auth/token/lookup-self",
-                        HttpMethod.GET,
-                        requestEntity,
-                        new ParameterizedTypeReference<Map<String, Object>>() {}
-                );
+                logger.debug("Token is already a LoginToken. TTL: {}, Renewable: {}", ttlSeconds, isRenewable);
+                return new TokenInfo(ttlSeconds, isRenewable);
             }
-            catch (RestClientException e) {
-                throw new VaultException("Vault request failed: " + e.getMessage(), e);
-            }
-
-            @SuppressWarnings("unchecked")
-            final Map<String, Object> data =
-                    Optional.ofNullable(response)
-                            .map(ResponseEntity::getBody)
-                            .map(body -> body.get("data"))
-                            .filter(Map.class::isInstance)
-                            .map(Map.class::cast)
-                            .orElseThrow(() ->
-                                    new VaultException("Failed to lookup token: no response data")
-                            );
-
-            final Object val = data.get("ttl");
-            isRenewable = Boolean.TRUE.equals(data.get("renewable"));
-            ttlSeconds = val instanceof Number ? ((Number) val).longValue() : 0L;
-
-            logger.debug("Token lookup successful. TTL: {}, Renewable: {}", ttlSeconds, isRenewable);
         }
 
-        return new TokenInfo(ttlSeconds, isRenewable);
+        logger.debug("Looking up token information");
+
+        final HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Vault-Token", token.getToken());
+        final HttpEntity<String> requestEntity = new HttpEntity<>(headers);
+
+        final ResponseEntity<Map<String, Object>> response;
+        try {
+            response = restOperations.exchange(
+                    "/auth/token/lookup-self",
+                    HttpMethod.GET,
+                    requestEntity,
+                    new ParameterizedTypeReference<Map<String, Object>>() {}
+            );
+        }
+        catch (RestClientException e) {
+            throw new VaultException("Vault request failed: " + e.getMessage(), e);
+        }
+
+        @SuppressWarnings("unchecked")
+        final Map<String, Object> data =
+                Optional.ofNullable(response)
+                        .map(ResponseEntity::getBody)
+                        .map(body -> body.get("data"))
+                        .filter(Map.class::isInstance)
+                        .map(Map.class::cast)
+                        .orElseThrow(() ->
+                                new VaultException("Failed to lookup token: no response data")
+                        );
+
+        final TokenInfo tokenInfo = parseTokenInfo(
+                data.get("ttl"),
+                data.get("renewable"),
+                "Failed to lookup token",
+                "TTL"
+        );
+
+        logger.debug("Token lookup successful. TTL: {}, Renewable: {}",
+                tokenInfo.ttlSeconds, tokenInfo.renewable);
+        return tokenInfo;
     }     
+
+    /**
+     * Parses token lifetime and renewal metadata from a Vault response.
+     *
+     * @param ttlValue
+     *     The TTL value returned by Vault.
+     *
+     * @param renewableValue
+     *     The renewable status returned by Vault.
+     *
+     * @param operation
+     *     Description of the operation being parsed, for error reporting.
+     *
+     * @param ttlFieldName
+     *     Name of the TTL field in the response.
+     *
+     * @return
+     *     The validated token information.
+     *
+     * @throws VaultException
+     *     If either field is missing, invalid, or the TTL is negative.
+     */
+    static TokenInfo parseTokenInfo(final Object ttlValue, final Object renewableValue,
+            final String operation, final String ttlFieldName) {
+
+        if (!(ttlValue instanceof Number)) {
+            throw new VaultException(operation + ": missing or invalid " + ttlFieldName);
+        }
+
+        final long ttlSeconds = ((Number) ttlValue).longValue();
+        if (ttlSeconds < 0) {
+            throw new VaultException(operation + ": negative " + ttlFieldName);
+        }
+
+        if (!(renewableValue instanceof Boolean)) {
+            throw new VaultException(operation + ": missing or invalid renewable status");
+        }
+
+        return new TokenInfo(ttlSeconds, (Boolean) renewableValue);
+    }
 
     /**
      * Calculates the delay until the token should be renewed.
@@ -446,25 +494,27 @@ public final class TtlAwareSessionManager implements SessionManager {
             throw new VaultException("Token renewal failed: no response data");
         }
 
-        final String renewedToken = (String) response.getAuth().get("client_token");
-
-        if (renewedToken == null) {
-            throw new VaultException("Token renewal failed: missing token in response");
+        final Object renewedTokenValue = response.getAuth().get("client_token");
+        if (!(renewedTokenValue instanceof String) || ((String) renewedTokenValue).isEmpty()) {
+            throw new VaultException("Token renewal failed: missing or invalid token in response");
         }
+        final String renewedToken = (String) renewedTokenValue;
 
-        final Number ttl = (Number) response.getAuth().get("lease_duration");
-        final Boolean renewable = (Boolean) response.getAuth().get("renewable");
-
-        final long ttlSeconds = ttl != null ? ttl.longValue() : 0;
-        final boolean isRenewable = renewable != null && renewable;
+        final TokenInfo tokenInfo = parseTokenInfo(
+                response.getAuth().get("lease_duration"),
+                response.getAuth().get("renewable"),
+                "Token renewal failed",
+                "lease duration"
+        );
 
         final LoginToken newToken = LoginToken.builder()
                 .token(renewedToken)
-                .leaseDuration(Duration.ofSeconds(ttlSeconds))
-                .renewable(isRenewable)
+                .leaseDuration(Duration.ofSeconds(tokenInfo.ttlSeconds))
+                .renewable(tokenInfo.renewable)
                 .build();
 
-        logger.info("Vault token renewed successfully. New TTL: {}, Renewable: {}", ttlSeconds, isRenewable);
+        logger.info("Vault token renewed successfully. New TTL: {}, Renewable: {}",
+                tokenInfo.ttlSeconds, tokenInfo.renewable);
 
         return newToken;
     }
