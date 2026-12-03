@@ -598,7 +598,7 @@ public class HvClient {
         try {
             final String sshType = queryMap.getOrDefault(HvSshKeys.VAULT_SSH_KEY_TYPE, vaultInfo.getSshType());
             final String keyBits = queryMap.getOrDefault(HvSshKeys.VAULT_SSH_KEY_BITS,
-                        (sshType == HvSshKeys.EC ? "256" : "4096"));
+                        (HvSshKeys.EC.equals(sshType) ? "256" : "4096"));
 
             if (isSign) {
                 sshKeys = new HvSshKeys(sshType, Integer.parseInt(keyBits));
