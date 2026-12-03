@@ -1,0 +1,136 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+package org.apache.guacamole.vault.hv.vault;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URI;
+import java.time.Duration;
+import org.junit.Test;
+import org.springframework.http.ResponseEntity;
+import org.springframework.vault.VaultException;
+import org.springframework.vault.authentication.LoginToken;
+import org.springframework.vault.client.VaultEndpoint;
+import org.springframework.vault.support.VaultResponse;
+import org.springframework.vault.support.VaultToken;
+import org.springframework.web.client.RestTemplate;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Tests parsing of user/password authentication responses.
+ */
+public class UsernamePasswordAuthenticationTest {
+
+    /**
+     * Verify that an explicit zero TTL is retained as a valid non-expiring token.
+     *
+     * @throws Exception
+     *     If the test response cannot be deserialized.
+     */
+    @Test
+    public void testExplicitZeroTtlIsAccepted() throws Exception {
+        final VaultToken token = createAuthentication(
+                "{\"auth\":{\"client_token\":\"token\","
+                + "\"lease_duration\":0,\"renewable\":false}}").login();
+
+        assertTrue(token instanceof LoginToken);
+        assertEquals(Duration.ZERO, ((LoginToken) token).getLeaseDuration());
+        assertFalse(((LoginToken) token).isRenewable());
+    }
+
+    /**
+     * Verify that missing TTL metadata is rejected instead of becoming zero.
+     *
+     * @throws Exception
+     *     If the test response cannot be deserialized.
+     */
+    @Test
+    public void testMissingLeaseDurationIsRejected() throws Exception {
+        final UsernamePasswordAuthentication authentication = createAuthentication(
+                "{\"auth\":{\"client_token\":\"token\",\"renewable\":true}}");
+
+        assertThrows(VaultException.class, authentication::login);
+    }
+
+    /**
+     * Verify that missing renewable metadata is rejected.
+     *
+     * @throws Exception
+     *     If the test response cannot be deserialized.
+     */
+    @Test
+    public void testMissingRenewableStatusIsRejected() throws Exception {
+        final UsernamePasswordAuthentication authentication = createAuthentication(
+                "{\"auth\":{\"client_token\":\"token\",\"lease_duration\":60}}");
+
+        assertThrows(VaultException.class, authentication::login);
+    }
+
+    /**
+     * Verify that an empty client token is rejected.
+     *
+     * @throws Exception
+     *     If the test response cannot be deserialized.
+     */
+    @Test
+    public void testEmptyClientTokenIsRejected() throws Exception {
+        final UsernamePasswordAuthentication authentication = createAuthentication(
+                "{\"auth\":{\"client_token\":\" \","
+                + "\"lease_duration\":60,\"renewable\":true}}");
+
+        assertThrows(VaultException.class, authentication::login);
+    }
+
+    private UsernamePasswordAuthentication createAuthentication(final String responseJson)
+            throws Exception {
+        final VaultResponse response = new ObjectMapper().readValue(
+                responseJson, VaultResponse.class);
+        final UsernamePasswordAuthenticationOptions options =
+                UsernamePasswordAuthenticationOptions.builder()
+                        .username("test-user")
+                        .password("test-password")
+                        .build();
+
+        return new UsernamePasswordAuthentication(
+                options,
+                VaultEndpoint.from(URI.create("http://localhost:8200")),
+                new StubRestTemplate(response));
+    }
+
+    private static class StubRestTemplate extends RestTemplate {
+
+        private final VaultResponse response;
+
+        StubRestTemplate(final VaultResponse response) {
+            this.response = response;
+        }
+
+        @Override
+        public <T> ResponseEntity<T> postForEntity(final String url, final Object request,
+                final Class<T> responseType, final Object... uriVariables) {
+            return ResponseEntity.ok(responseType.cast(response));
+        }
+
+    }
+
+}

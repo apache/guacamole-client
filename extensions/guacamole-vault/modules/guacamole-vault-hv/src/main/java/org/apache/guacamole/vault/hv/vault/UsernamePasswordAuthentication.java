@@ -113,18 +113,21 @@ public class UsernamePasswordAuthentication implements ClientAuthentication {
             throw new VaultException("No auth section returned from Vault");
         }
 
-        final String token = (String) vaultResponse.getAuth().get("client_token");
-        if (token == null) {
-            throw new VaultException("No client_token in Vault auth response");
+        final Object tokenValue = vaultResponse.getAuth().get("client_token");
+        if (!(tokenValue instanceof String) || ((String) tokenValue).isBlank()) {
+            throw new VaultException("Missing or invalid client_token in Vault auth response");
         }
 
-        final Number lease = (Number) vaultResponse.getAuth().get("lease_duration");
-        final Boolean renewable = (Boolean) vaultResponse.getAuth().get("renewable");
-        final long leaseDuration = lease != null ? lease.longValue() : 0;
-        final boolean isRenewable = renewable != null && renewable;
-        return  LoginToken.builder().token(token)
-                .leaseDuration(Duration.ofSeconds(leaseDuration))
-                .renewable(isRenewable)
+        final TtlAwareSessionManager.TokenInfo tokenInfo =
+                TtlAwareSessionManager.parseTokenInfo(
+                        vaultResponse.getAuth().get("lease_duration"),
+                        vaultResponse.getAuth().get("renewable"),
+                        "Vault user/password login failed",
+                        "lease duration");
+
+        return LoginToken.builder().token((String) tokenValue)
+                .leaseDuration(Duration.ofSeconds(tokenInfo.ttlSeconds))
+                .renewable(tokenInfo.renewable)
                 .build();
     }
 }
