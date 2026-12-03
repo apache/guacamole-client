@@ -220,7 +220,8 @@ public class HvSecretService implements VaultSecretService {
         final String finalName = prepareToken(name.replaceFirst(":(LOWER|UPPER|OPTIONAL)$", ""),
                 userContext, config, new TokenFilter());
         final HvClient.VaultNotation notation = HvClient.parseNotation(finalName);
-        final String key = guacUsername + "-" + username + "-" +
+        final String key = guacUsername.length() + ":" + guacUsername + "-" +
+                username.length() + ":" + username + "-" +
                 HvClient.VAULT_TOKEN_PREFIX + notation.path;
 
         return resolveSecret(clients, finalName, username, key);
