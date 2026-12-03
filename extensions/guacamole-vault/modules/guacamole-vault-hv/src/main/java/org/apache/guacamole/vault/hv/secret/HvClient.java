@@ -72,6 +72,61 @@ public class HvClient {
     public static final String VAULT_TOKEN_PREFIX = "vault://";
 
     /**
+     * Parsed components of a Vault secret notation.
+     */
+    static final class VaultNotation {
+
+        final String path;
+        final String secret;
+        final String query;
+
+        private VaultNotation(final String path, final String secret, final String query) {
+            this.path = path;
+            this.secret = secret;
+            this.query = query;
+        }
+
+    }
+
+    /**
+     * Parses a Vault notation and verifies that it contains a path and secret.
+     *
+     * @param notation
+     *     The Vault notation to parse.
+     *
+     * @return
+     *     The parsed path, secret, and optional query.
+     *
+     * @throws GuacamoleException
+     *     If the notation is malformed.
+     */
+    static VaultNotation parseNotation(final String notation) throws GuacamoleException {
+        if (notation == null || !notation.startsWith(VAULT_TOKEN_PREFIX)) {
+            throw new GuacamoleException("Invalid Vault notation: expected "
+                    + "vault://<path>/<secret>[?options]");
+        }
+
+        final int queryStart = notation.indexOf('?', VAULT_TOKEN_PREFIX.length());
+        final int notationEnd = queryStart < 0 ? notation.length() : queryStart;
+        final int separator = notation.lastIndexOf('/', notationEnd - 1);
+
+        if (separator <= VAULT_TOKEN_PREFIX.length() || separator == notationEnd - 1) {
+            throw new GuacamoleException("Invalid Vault notation: expected "
+                    + "vault://<path>/<secret>[?options]");
+        }
+
+        final String path = notation.substring(VAULT_TOKEN_PREFIX.length(), separator);
+        final String secret = notation.substring(separator + 1, notationEnd);
+        if (path.isBlank() || secret.isBlank()) {
+            throw new GuacamoleException("Invalid Vault notation: path and secret "
+                    + "must not be blank");
+        }
+
+        final String query = queryStart < 0 ? "" : notation.substring(queryStart + 1);
+        return new VaultNotation(path, secret, query);
+    }
+
+    /**
      * The path prefix for the path-help REST API in the Vault
      */
     private static final String VAULT_PATH_HELP = "/sys/internal/ui/mounts/";
@@ -426,34 +481,10 @@ public class HvClient {
      *     is invalid.
      */
     public CompletableFuture<String> getSecret(final String notation, final String username, final String key) throws GuacamoleException {
-
-        // If it's not an HV token, fail
-        if (!notation.startsWith(VAULT_TOKEN_PREFIX)) {
-            throw new GuacamoleException("Invalid token Vault notation: " + notation);
-        }
-
-        /*
-         * vault://path/to/secret?k=v    <-- the Guacamole token name and its modifier
-         *         ^^^^^^^               <-- this is the path
-         *                 ^^^^^^        <-- this is the secret (or key in HV terms)
-         *                       ^^^^    <-- These are the query parameters
-         */
-        int lastSlashIndex = notation.lastIndexOf('/');
-        if (lastSlashIndex == -1) {
-            lastSlashIndex = VAULT_TOKEN_PREFIX.length();
-        }
-        int lastQueryIndex = notation.lastIndexOf('?');
-        final String query;
-        if (lastQueryIndex == -1 || lastQueryIndex < lastSlashIndex) {
-            lastQueryIndex = notation.length();
-            query = "";
-        }
-        else {
-            query = notation.substring(lastQueryIndex + 1);
-        }
-        final Map<String, String> queryMap = parseQueryParam(query);
-        final String path = notation.substring(VAULT_TOKEN_PREFIX.length(), lastSlashIndex);
-        final String secret = notation.substring(lastSlashIndex + 1, lastQueryIndex);
+        final VaultNotation vaultNotation = parseNotation(notation);
+        final Map<String, String> queryMap = parseQueryParam(vaultNotation.query);
+        final String path = vaultNotation.path;
+        final String secret = vaultNotation.secret;
         final String cacheKey = queryMap.isEmpty() ? key : key + "?" + new TreeMap<>(queryMap);
 
         final JsonNode cachedSecrets = cache.getIfPresent(cacheKey);

@@ -219,8 +219,9 @@ public class HvSecretService implements VaultSecretService {
         final String guacUsername = userContext.self().getIdentifier();
         final String finalName = prepareToken(name.replaceFirst(":(LOWER|UPPER|OPTIONAL)$", ""),
                 userContext, config, new TokenFilter());
+        final HvClient.VaultNotation notation = HvClient.parseNotation(finalName);
         final String key = guacUsername + "-" + username + "-" +
-                finalName.substring(0, finalName.lastIndexOf('/'));
+                HvClient.VAULT_TOKEN_PREFIX + notation.path;
 
         return resolveSecret(clients, finalName, username, key);
     }
@@ -249,10 +250,12 @@ public class HvSecretService implements VaultSecretService {
     public Future<String> getValue(final String token) throws GuacamoleException {
         // Ensure modifiers are removed
         final String name = token.replaceFirst(":(LOWER|UPPER|OPTIONAL)$", "");
+        final HvClient.VaultNotation notation = HvClient.parseNotation(name);
 
         final HvClient client = hvClientProvider.getAppHvClient();
         if (client != null) {
-            return client.getSecret(name, "", name.substring(0, name.lastIndexOf('/')));
+            return client.getSecret(name, "",
+                    HvClient.VAULT_TOKEN_PREFIX + notation.path);
         }
         else {
             return CompletableFuture.completedFuture(null);
@@ -321,9 +324,10 @@ public class HvSecretService implements VaultSecretService {
             while (tokenMatcher.find()) {
                 final String notation = tokenMatcher.group(1);
                 final String finalName = prepareToken(notation, userContext, config, filter);
+                final HvClient.VaultNotation vaultNotation = HvClient.parseNotation(finalName);
 
                 tokens.put(notation, resolveSecret(clients, finalName, username, key + 
-                        finalName.substring(0, finalName.lastIndexOf('/'))));
+                        HvClient.VAULT_TOKEN_PREFIX + vaultNotation.path));
             }
         }
 
