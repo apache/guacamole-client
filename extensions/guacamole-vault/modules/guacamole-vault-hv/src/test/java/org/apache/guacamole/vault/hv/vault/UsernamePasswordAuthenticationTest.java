@@ -33,6 +33,7 @@ import org.springframework.web.client.RestTemplate;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -93,7 +94,7 @@ public class UsernamePasswordAuthenticationTest {
      *     If the test response cannot be deserialized.
      */
     @Test
-    public void testEmptyClientTokenIsRejected() throws Exception {
+    public void testBlankClientTokenIsRejected() throws Exception {
         final UsernamePasswordAuthentication authentication = createAuthentication(
                 "{\"auth\":{\"client_token\":\" \","
                 + "\"lease_duration\":60,\"renewable\":true}}");
@@ -101,33 +102,64 @@ public class UsernamePasswordAuthenticationTest {
         assertThrows(VaultException.class, authentication::login);
     }
 
+    /**
+     * Verify that the username remains a single encoded path segment.
+     *
+     * @throws Exception
+     *     If the test response cannot be deserialized.
+     */
+    @Test
+    public void testUsernameIsEncodedAsPathSegment() throws Exception {
+        final VaultResponse response = new ObjectMapper().readValue(
+                "{\"auth\":{\"client_token\":\"token\","
+                + "\"lease_duration\":60,\"renewable\":true}}",
+                VaultResponse.class);
+        final StubRestTemplate restTemplate = new StubRestTemplate(response);
+        final UsernamePasswordAuthentication authentication =
+                createAuthentication(response, "alice/bob?x=1#fragment", restTemplate);
+
+        authentication.login();
+
+        assertEquals("/v1/auth/userpass/login/alice%2Fbob%3Fx=1%23fragment",
+                restTemplate.requestUri.getRawPath());
+        assertNull(restTemplate.requestUri.getRawQuery());
+        assertNull(restTemplate.requestUri.getRawFragment());
+    }
+
     private UsernamePasswordAuthentication createAuthentication(final String responseJson)
             throws Exception {
         final VaultResponse response = new ObjectMapper().readValue(
                 responseJson, VaultResponse.class);
+        return createAuthentication(response, "test-user", new StubRestTemplate(response));
+    }
+
+    private UsernamePasswordAuthentication createAuthentication(final VaultResponse response,
+            final String username, final StubRestTemplate restTemplate) {
         final UsernamePasswordAuthenticationOptions options =
                 UsernamePasswordAuthenticationOptions.builder()
-                        .username("test-user")
+                        .username(username)
                         .password("test-password")
                         .build();
 
         return new UsernamePasswordAuthentication(
                 options,
                 VaultEndpoint.from(URI.create("http://localhost:8200")),
-                new StubRestTemplate(response));
+                restTemplate);
     }
 
     private static class StubRestTemplate extends RestTemplate {
 
         private final VaultResponse response;
+        private URI requestUri;
 
         StubRestTemplate(final VaultResponse response) {
             this.response = response;
         }
 
         @Override
-        public <T> ResponseEntity<T> postForEntity(final String url, final Object request,
-                final Class<T> responseType, final Object... uriVariables) {
+        public <T> ResponseEntity<T> postForEntity(final URI url, final Object request,
+                final Class<T> responseType) {
+            requestUri = url;
             return ResponseEntity.ok(responseType.cast(response));
         }
 

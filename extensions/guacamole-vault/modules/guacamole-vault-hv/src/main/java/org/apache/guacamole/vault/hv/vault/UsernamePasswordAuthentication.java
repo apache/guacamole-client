@@ -19,18 +19,20 @@
 
 package org.apache.guacamole.vault.hv.vault;
 
+import java.net.URI;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.Assert;
+import org.springframework.vault.VaultException;
 import org.springframework.vault.authentication.ClientAuthentication;
 import org.springframework.vault.authentication.LoginToken;
-import org.springframework.vault.VaultException;
 import org.springframework.vault.client.VaultEndpoint;
 import org.springframework.vault.support.VaultResponse;
 import org.springframework.vault.support.VaultToken;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * This is a minimal backport of this class to version 2.3.4 of spring-vault-core
@@ -93,19 +95,29 @@ public class UsernamePasswordAuthentication implements ClientAuthentication {
     @Override
     public VaultToken login() throws VaultException {
 
-        final String loginPath = String.format(
-                "%s://%s:%d/v1/auth/%s/login/%s",
-                endpoint.getScheme(),
-                endpoint.getHost(),
-                endpoint.getPort(),
-                options.getMountPath(),
-                options.getUsername());
+        final UriComponentsBuilder loginUriBuilder = UriComponentsBuilder.newInstance()
+                .scheme(endpoint.getScheme())
+                .host(endpoint.getHost())
+                .port(endpoint.getPort())
+                .pathSegment("v1", "auth");
+
+        for (final String mountPathSegment : options.getMountPath().split("/")) {
+            if (!mountPathSegment.isEmpty()) {
+                loginUriBuilder.pathSegment(mountPathSegment);
+            }
+        }
+
+        final URI loginUri = loginUriBuilder
+                .pathSegment("login", options.getUsername())
+                .build()
+                .encode()
+                .toUri();
 
         final Map<String, Object> body =
                 Collections.singletonMap("password", options.getPassword());
 
         final ResponseEntity<VaultResponse> response =
-                restTemplate.postForEntity(loginPath, body, VaultResponse.class);
+                restTemplate.postForEntity(loginUri, body, VaultResponse.class);
 
         final VaultResponse vaultResponse = response.getBody();
 
