@@ -346,8 +346,9 @@ public class HvSecretService implements VaultSecretService {
     }
 
     /**
-     * Given a List of possible HvClients to use, attempt to resolve a secret value
-     * with the HvClient that returns a value
+     * Given a list of possible HvClients, attempt to resolve a secret in order.
+     * The next client is tried only if the previous lookup fails exceptionally;
+     * a successful lookup, including one returning no value, takes precedence.
      *
      * @param clients
      *      An ordered list of HvClient with application-wide client, ConnectionGroup
@@ -375,38 +376,30 @@ public class HvSecretService implements VaultSecretService {
         if (clients.isEmpty()) {
             return CompletableFuture.<String>completedFuture(null);
         }
-        return clients.get(0).getSecret(finalName, username, key)
-            .handle((value, ex) -> {
+        CompletableFuture<String> secret;
+        try {
+            secret = clients.get(0).getSecret(finalName, username, key);
+        }
+        catch (GuacamoleException e) {
+            secret = CompletableFuture.failedFuture(e);
+        }
+
+        for (int i = 1; i < clients.size(); i++) {
+            final HvClient client = clients.get(i);
+            secret = secret.handle((value, ex) -> {
                 if (ex == null) {
-                    return CompletableFuture.<String>completedFuture(value);
+                    return CompletableFuture.completedFuture(value);
                 }
 
-                if (clients.size() > 1) {
-                    try {
-                        return clients.get(1).getSecret(finalName, username, key);
-                    } catch (GuacamoleException e) {
-                        return CompletableFuture.<String>failedFuture(e);
-                    }
+                try {
+                    return client.getSecret(finalName, username, key);
                 }
-
-                return CompletableFuture.<String>failedFuture(ex);
-            })
-            .thenCompose(Function.identity())
-            .handle((value, ex) -> {
-                if (ex == null) {
-                    return CompletableFuture.<String>completedFuture(value);
+                catch (GuacamoleException e) {
+                    return CompletableFuture.<String>failedFuture(e);
                 }
+            }).thenCompose(Function.identity());
+        }
 
-                if (clients.size() > 2) {
-                    try {
-                        return clients.get(2).getSecret(finalName, username, key);
-                    } catch (GuacamoleException e) {
-                        return CompletableFuture.<String>failedFuture(e);
-                    }
-                }
-
-                return CompletableFuture.<String>completedFuture(null);
-            })
-            .thenCompose(Function.identity());
+        return secret;
     }
 }
