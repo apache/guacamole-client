@@ -32,6 +32,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
@@ -424,8 +425,9 @@ public class HvClient {
         final Map<String, String> queryMap = parseQueryParam(query);
         final String path = notation.substring(VAULT_TOKEN_PREFIX.length(), lastSlashIndex);
         final String secret = notation.substring(lastSlashIndex + 1, lastQueryIndex);
+        final String cacheKey = queryMap.isEmpty() ? key : key + "?" + new TreeMap<>(queryMap);
 
-        final JsonNode cachedSecrets = cache.getIfPresent(key);
+        final JsonNode cachedSecrets = cache.getIfPresent(cacheKey);
 
         if (cachedSecrets != null) {
             logger.debug("Using cached data for token : {}", notation);
@@ -447,7 +449,7 @@ public class HvClient {
         final long cacheLifetime = cacheLifetimeTmp;
 
         // Cache miss, either get an existing in-flight request or create a new one
-        final CompletableFuture<JsonNode> futureResponse = inFlightRequests.computeIfAbsent(key, k -> {
+        final CompletableFuture<JsonNode> futureResponse = inFlightRequests.computeIfAbsent(cacheKey, k -> {
             return CompletableFuture.supplyAsync(() -> {
                 final String type = getSecretsEngine(path).get("type").asText();
                 final String mountPath = getSecretsEngine(path).get("path").asText();
@@ -484,12 +486,12 @@ public class HvClient {
             // Put newly received JSON data into the cache
             if (ex == null && jsonNode != null) {
                 logger.debug("Putting data to cache : {}", notation);
-                cache.put(key, jsonNode);
+                cache.put(cacheKey, jsonNode);
             }
 
             // Now that the cache is filled, this in-flight request is obsolete and 
             // must be removed
-            inFlightRequests.remove(key);
+            inFlightRequests.remove(cacheKey);
 
         }).thenApply(jsonNode -> {
             /*
