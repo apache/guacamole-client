@@ -177,21 +177,25 @@ public class HvClient {
         restTemplate.setUriTemplateHandler(new DefaultUriBuilderFactory(
             vaultInfo.getVaultUri().resolve("v1").toString()));
         final ClientAuthentication authentication;
+        final String vaultToken = vaultInfo.getVaultToken();
+        final String vaultUsername = vaultInfo.getVaultUsername();
+        final String vaultPassword = vaultInfo.getVaultPassword();
 
-        if (vaultInfo.getVaultToken() != null) {
-            if (isTokenReadableFile(vaultInfo.getVaultToken())) {
+        if (vaultToken != null && !vaultToken.isBlank()) {
+            if (isTokenReadableFile(vaultToken)) {
                 authentication =
-                        new FileTokenAuthentication(vaultInfo.getVaultToken());
+                        new FileTokenAuthentication(vaultToken);
             }
             else {
-                authentication = new TokenAuthentication(vaultInfo.getVaultToken());
+                authentication = new TokenAuthentication(vaultToken);
             }
         }
-        else if (vaultInfo.getVaultUsername() != null && vaultInfo.getVaultPassword() != null) {
+        else if (vaultUsername != null && !vaultUsername.isBlank()
+                && vaultPassword != null && !vaultPassword.isBlank()) {
             final UsernamePasswordAuthenticationOptions options =
                 UsernamePasswordAuthenticationOptions.builder()
-                    .username(vaultInfo.getVaultUsername())
-                    .password(vaultInfo.getVaultPassword())
+                    .username(vaultUsername)
+                    .password(vaultPassword)
                     .build();
 
             authentication =
