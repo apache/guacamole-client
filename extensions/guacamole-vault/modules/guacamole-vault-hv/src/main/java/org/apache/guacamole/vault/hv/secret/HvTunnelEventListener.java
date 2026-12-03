@@ -20,9 +20,10 @@
 package org.apache.guacamole.vault.hv.secret;
 
 import org.apache.guacamole.GuacamoleException;
-import org.apache.guacamole.net.event.listener.Listener;
+import org.apache.guacamole.net.event.ApplicationShutdownEvent;
 import org.apache.guacamole.net.event.TunnelCloseEvent;
 import org.apache.guacamole.net.event.TunnelConnectEvent;
+import org.apache.guacamole.net.event.listener.Listener;
 
 /**
  * Listen for TunnelConnectEvent and TunnelCLoseEvent and pass to
@@ -48,7 +49,10 @@ public class HvTunnelEventListener implements Listener {
      */
     @Override
     public void handleEvent(final Object event) throws GuacamoleException {
-        if (event instanceof TunnelConnectEvent || event instanceof TunnelCloseEvent) {
+        if (event instanceof ApplicationShutdownEvent) {
+            HvClientProvider.shutdown();
+        }
+        else if (event instanceof TunnelConnectEvent || event instanceof TunnelCloseEvent) {
             HvClientProvider.treatLdapSession(event);
         }
     }

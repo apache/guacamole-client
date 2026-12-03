@@ -75,6 +75,16 @@ public class HvClientProvider {
      */
     private static final ConcurrentMap<VaultInfo, HvClient> hvClientMap = new ConcurrentHashMap<>();
 
+    /**
+     * Lock protecting client creation against application shutdown.
+     */
+    private static final Object hvClientMapLock = new Object();
+
+    /**
+     * Whether application shutdown has begun.
+     */
+    private static boolean shuttingDown;
+
 
     /**
      * Public constructor for Guice, so that we can instantiate the existing
@@ -91,6 +101,9 @@ public class HvClientProvider {
                             final HvClientFactory hvClientFactory) {
         this.confService = confService;
         this.hvClientFactory = hvClientFactory;
+        synchronized (hvClientMapLock) {
+            shuttingDown = false;
+        }
     }
 
     /**
@@ -115,18 +128,61 @@ public class HvClientProvider {
             return null;
         }
 
-        // If a client already exists for the provided config, use it
-        HvClient hvClient = hvClientMap.get(vaultInfo);
-        if (hvClient != null) {
-            return hvClient;
+        synchronized (hvClientMapLock) {
+            if (shuttingDown) {
+                throw new GuacamoleException("Vault client provider is shutting down");
+            }
+
+            // If a client already exists for the provided config, use it.
+            final HvClient existingClient = hvClientMap.get(vaultInfo);
+            if (existingClient != null) {
+                return existingClient;
+            }
         }
 
-        // Create and store a new HV client instance for the provided HV config blob
-        hvClient = hvClientFactory.create(vaultInfo);
-        final HvClient prevClient = hvClientMap.putIfAbsent(vaultInfo, hvClient);
+        // Create the client outside the lock, as construction may contact Vault.
+        final HvClient newClient = hvClientFactory.create(vaultInfo);
+        final HvClient prevClient;
+        synchronized (hvClientMapLock) {
+            if (shuttingDown) {
+                newClient.close();
+                HvClient.shutdownVaultRenewalScheduler();
+                throw new GuacamoleException("Vault client provider is shutting down");
+            }
 
-        // If the client was already set before this thread got there, use the existing one
-        return prevClient != null ? prevClient : hvClient;
+            prevClient = hvClientMap.putIfAbsent(vaultInfo, newClient);
+        }
+
+        if (prevClient != null) {
+            // Avoid leaking renewal work from a client that lost the race.
+            newClient.close();
+            return prevClient;
+        }
+
+        return newClient;
+    }
+
+    /**
+     * Closes all cached Vault clients and shuts down their shared renewal
+     * scheduler. This is invoked when Guacamole signals application shutdown.
+     */
+    public static void shutdown() {
+        final List<HvClient> clients;
+        synchronized (hvClientMapLock) {
+            if (shuttingDown) {
+                return;
+            }
+
+            shuttingDown = true;
+            clients = new ArrayList<>(hvClientMap.values());
+            hvClientMap.clear();
+        }
+
+        for (final HvClient client : clients) {
+            client.close();
+        }
+
+        HvClient.shutdownVaultRenewalScheduler();
     }
 
     /**

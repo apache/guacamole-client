@@ -63,7 +63,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Client which retrieves records from Hashicorp Vault.
  */
-public class HvClient {
+public class HvClient implements AutoCloseable {
 
     /**
      * Name of the Guacamole token to resolve on a Hashicorp Vault (secret path
@@ -154,11 +154,12 @@ public class HvClient {
      */
     private static final AtomicInteger VAULT_RENEWAL_THREAD_ID = new AtomicInteger();
 
+    private static final Object VAULT_RENEWAL_SCHEDULER_LOCK = new Object();
+
     /**
      * Shared scheduler for token renewal across all Vault clients.
      */
-    private static final ThreadPoolTaskScheduler VAULT_RENEWAL_SCHEDULER =
-            createVaultRenewalScheduler();
+    private static ThreadPoolTaskScheduler vaultRenewalScheduler;
 
     /**
      * Creates the application-wide scheduler used by Vault clients.
@@ -177,6 +178,38 @@ public class HvClient {
         });
         scheduler.initialize();
         return scheduler;
+    }
+
+    /**
+     * Returns the shared scheduler, creating it if necessary.
+     *
+     * @return
+     *     The shared Vault token renewal scheduler.
+     */
+    private static ThreadPoolTaskScheduler getVaultRenewalScheduler() {
+        synchronized (VAULT_RENEWAL_SCHEDULER_LOCK) {
+            if (vaultRenewalScheduler == null) {
+                vaultRenewalScheduler = createVaultRenewalScheduler();
+            }
+
+            return vaultRenewalScheduler;
+        }
+    }
+
+    /**
+     * Shuts down the shared scheduler after all Vault clients have been closed.
+     */
+    static void shutdownVaultRenewalScheduler() {
+        final ThreadPoolTaskScheduler scheduler;
+
+        synchronized (VAULT_RENEWAL_SCHEDULER_LOCK) {
+            scheduler = vaultRenewalScheduler;
+            vaultRenewalScheduler = null;
+        }
+
+        if (scheduler != null) {
+            scheduler.shutdown();
+        }
     }
 
     /**
@@ -199,6 +232,11 @@ public class HvClient {
      * Vault template that will be used with all of the mount paths
      */
     private final VaultTemplate vaultTemplate;
+
+    /**
+     * Session manager responsible for renewing this client's Vault token.
+     */
+    private final TtlAwareSessionManager sessionManager;
 
     /**
      * A HashMap of the checked out LDAP Sessions
@@ -262,8 +300,8 @@ public class HvClient {
         }
 
         // Session manager to automatically renew tokens before expiration
-        final TtlAwareSessionManager sessionManager = new TtlAwareSessionManager(authentication,
-                restTemplate, VAULT_RENEWAL_SCHEDULER, vaultInfo.getTokenRenewalDelay());
+        this.sessionManager = new TtlAwareSessionManager(authentication,
+                restTemplate, getVaultRenewalScheduler(), vaultInfo.getTokenRenewalDelay());
 
         this.vaultTemplate = new VaultTemplate(endpoint, requestFactory, sessionManager);
 
@@ -284,6 +322,14 @@ public class HvClient {
                 .expireAfterWrite(Duration.ofMillis(vaultInfo.getVaultCacheLifetime()))
                 .maximumSize(1_000_000)
                 .build();
+    }
+
+    /**
+     * Closes this client and cancels its scheduled token renewal.
+     */
+    @Override
+    public void close() {
+        sessionManager.close();
     }
 
     /**
