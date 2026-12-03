@@ -84,10 +84,27 @@ public final class TtlAwareSessionManager implements SessionManager {
     private final long renewalDelayMillis;
 
     /**
-     * Reference to the currently scheduled renewal task, if any.
+     * Lock protecting renewal scheduling state.
      */
-    private final AtomicReference<ScheduledFuture<?>> scheduledRenewal =
-        new AtomicReference<>();
+    private final Object renewalLock = new Object();
+
+    /**
+     * Currently scheduled renewal task, if any. Access is protected by
+     * renewalLock.
+     */
+    private ScheduledFuture<?> scheduledRenewal;
+
+    /**
+     * Generation identifying the current token and its renewal task.
+     * Access is protected by renewalLock.
+     */
+    private long renewalGeneration;
+
+    /**
+     * Whether this session manager has been closed.
+     * Access is protected by renewalLock.
+     */
+    private boolean closed;
 
     /**
      * The current token.
@@ -131,7 +148,6 @@ public final class TtlAwareSessionManager implements SessionManager {
         try {
             final VaultToken token = clientAuthentication.login();
             if (token != null && !token.getToken().isEmpty()) {
-                this.token.set(token);
                 scheduleRenewal(token);
                 logger.info("TtlAwareSessionManager initialized with renewal delay of {} ms", renewalDelayMillis);
             }
@@ -154,17 +170,46 @@ public final class TtlAwareSessionManager implements SessionManager {
      */
     public void close() {
         logger.debug("Closing TtlAwareSessionManager");
-        stopScheduling();
+        synchronized (renewalLock) {
+            closed = true;
+            renewalGeneration++;
+            cancelScheduledRenewalLocked();
+        }
     }
 
     /**
-     * Small helper function to stop scheduling before new scheduled task
-     * or in case of unrecoverable errors or non-expiring tokens.
+     * Cancels the scheduled renewal task. renewalLock must be held.
      */
-    private void stopScheduling() {
-        final ScheduledFuture<?> future = scheduledRenewal.getAndSet(null);
-        if (future != null) {
-            future.cancel(false);
+    private void cancelScheduledRenewalLocked() {
+        if (scheduledRenewal != null) {
+            scheduledRenewal.cancel(false);
+            scheduledRenewal = null;
+        }
+    }
+
+    /**
+     * Starts a new token generation, canceling any renewal task associated
+     * with the previous generation.
+     *
+     * @param token
+     *     The token to install, or null if authentication should be retried.
+     *
+     * @return
+     *     The new generation, or -1 if this manager is closed.
+     */
+    private long beginGeneration(final VaultToken token) {
+        synchronized (renewalLock) {
+            if (closed) {
+                return -1;
+            }
+
+            if (token != null && !token.getToken().isEmpty()) {
+                this.token.set(token);
+            }
+
+            renewalGeneration++;
+            cancelScheduledRenewalLocked();
+            return renewalGeneration;
         }
     }
 
@@ -174,21 +219,39 @@ public final class TtlAwareSessionManager implements SessionManager {
      * non-renewable tokens, this will re-authenticate to get a new token.
      *
      * @param token
-     *       The token to schedule renewal for.
+     *     The token to schedule renewal for.
      */
     private void scheduleRenewal(final VaultToken token) {
+        final long generation = beginGeneration(token);
+        if (generation >= 0) {
+            scheduleRenewal(token, null, generation);
+        }
+    }
 
-        // Cancel any existing scheduled renewal
-        stopScheduling();
-
+    /**
+     * Schedules a renewal task for a specific token generation.
+     *
+     * @param token
+     *     The token to schedule renewal for.
+     *
+     * @param knownTokenInfo
+     *     Token information already retrieved for the token, or null if it
+     *     must be looked up.
+     *
+     * @param generation
+     *     The generation to which the scheduled task belongs.
+     */
+    private void scheduleRenewal(final VaultToken token, final TokenInfo knownTokenInfo,
+            final long generation) {
         if (token == null || token.getToken().isEmpty()) {
             // Vault not ready or available ? Try again in 10 seconds
             logger.debug("Null token detected. Vault not ready ? Rescheduling authentication");
-            scheduledRenewal.set(scheduler.schedule(this::renewTokenAsync, Instant.now().plusMillis(10_000)));
+            scheduleAt(generation, Instant.now().plusMillis(10_000));
         }
         else { 
             try {
-                final TokenInfo tokenInfo = getTokenInfo(token);
+                final TokenInfo tokenInfo = knownTokenInfo != null
+                        ? knownTokenInfo : getTokenInfo(token);
 
                 // Skip scheduling if TTL is 0 (non-expiring token)
                 if (tokenInfo.ttlSeconds == 0) {
@@ -201,18 +264,86 @@ public final class TtlAwareSessionManager implements SessionManager {
                 if (delay <= 0) {
                     // Schedule immediate renewal to avoid re-entering this method.
                     logger.debug("Token is past renewal threshold, scheduling renewal immediately");
-                    scheduledRenewal.set(scheduler.schedule(this::renewTokenAsync, Instant.now()));
+                    scheduleAt(generation, Instant.now());
                 }
                 else {
                     logger.debug("Scheduling token renewal in {} ms", delay);
-                    scheduledRenewal.set(scheduler.schedule(this::renewTokenAsync, Instant.now().plusMillis(delay)));
+                    scheduleAt(generation, Instant.now().plusMillis(delay));
                 }
             }
             catch (VaultException e) {
-                logger.warn("Failed to get token information, attempting immediate renewal: {}", e.getMessage());
-                renewTokenAsync();
+                logger.warn("Failed to get token information, retrying authentication: {}", e.getMessage());
+                scheduleAt(generation, Instant.now());
             }
         }
+    }
+
+    /**
+     * Schedules work only if the associated generation is still current.
+     *
+     * @param generation
+     *     The generation to which the task belongs.
+     *
+     * @param when
+     *     The time at which the task should run.
+     */
+    private void scheduleAt(final long generation, final Instant when) {
+        synchronized (renewalLock) {
+            if (closed || generation != renewalGeneration) {
+                return;
+            }
+
+            scheduledRenewal = scheduler.schedule(
+                    () -> renewTokenAsync(generation), when);
+        }
+    }
+
+    /**
+     * Stops scheduling if the given generation is still current.
+     *
+     * @param generation
+     *     The generation to stop.
+     */
+    private void stopScheduling(final long generation) {
+        synchronized (renewalLock) {
+            if (closed || generation != renewalGeneration) {
+                return;
+            }
+
+            renewalGeneration++;
+            cancelScheduledRenewalLocked();
+        }
+    }
+
+    /**
+     * Installs a token only if the renewal attempt that produced it is still
+     * current, then schedules renewal using the already-known token information.
+     *
+     * @param token
+     *     The token to install.
+     *
+     * @param tokenInfo
+     *     Information about the token.
+     *
+     * @param expectedGeneration
+     *     The generation that must still be current.
+     */
+    private void installTokenAndSchedule(final VaultToken token, final TokenInfo tokenInfo,
+            final long expectedGeneration) {
+        final long generation;
+
+        synchronized (renewalLock) {
+            if (closed || expectedGeneration != renewalGeneration) {
+                return;
+            }
+
+            this.token.set(token);
+            renewalGeneration++;
+            cancelScheduledRenewalLocked();
+            generation = renewalGeneration;
+        }
+
+        scheduleRenewal(token, tokenInfo, generation);
     }
 
     /**
@@ -379,12 +510,20 @@ public final class TtlAwareSessionManager implements SessionManager {
      * attempts to renew via the Vault API. For non-renewable tokens,
      * re-authenticates to get a new token.
      */
-    private void renewTokenAsync() {
-        final VaultToken currentToken = getSessionToken();
+    private void renewTokenAsync(final long generation) {
+        final VaultToken currentToken;
+        synchronized (renewalLock) {
+            if (closed || generation != renewalGeneration) {
+                return;
+            }
+
+            scheduledRenewal = null;
+            currentToken = token.get();
+        }
 
         if (currentToken == null || currentToken.getToken().isEmpty()) {
             logger.debug("No current token to renew, attempting re-authentication");
-            attemptLogin();
+            attemptLogin(generation);
             return;
         }
 
@@ -395,18 +534,22 @@ public final class TtlAwareSessionManager implements SessionManager {
         }
         catch (VaultException e) {
             logger.debug("Token lookup fail, attempting re-authentication : " + e.getMessage());
-            attemptLogin();
+            attemptLogin(generation);
             return;
         }
         catch (ClassCastException | IllegalArgumentException e) {
             logger.error("Non-recoverable error during token lookup: {}", e.getMessage());
-            stopScheduling();
+            stopScheduling(generation);
             return;
         }
 
         if (tokenInfo.ttlSeconds == 0) {
             logger.info("Token TTL is zero. Stop renewal for non-expiring tokens");
-            stopScheduling();
+            stopScheduling(generation);
+            return;
+        }
+
+        if (!isCurrentGeneration(generation)) {
             return;
         }
 
@@ -419,18 +562,22 @@ public final class TtlAwareSessionManager implements SessionManager {
             }
             catch (VaultException e) {
                 logger.warn("Token renewal failed, re-authenticating: {}", e.getMessage());
-                attemptLogin();
+                attemptLogin(generation);
                 return;
             }
             catch (ClassCastException | IllegalArgumentException e) {
                 logger.error("Non-recoverable error during token renewal: {}", e.getMessage());
-                stopScheduling();
+                stopScheduling(generation);
                 return;
             }
         }
         else {
             logger.debug("Re-authenticating for non-renewable token");
-            attemptLogin();
+            attemptLogin(generation);
+            return;
+        }
+
+        if (!isCurrentGeneration(generation)) {
             return;
         }
 
@@ -439,18 +586,18 @@ public final class TtlAwareSessionManager implements SessionManager {
         }
         catch (VaultException e) {
             logger.debug("Token lookup fail, attempting re-authentication : " + e.getMessage());
-            attemptLogin();
+            attemptLogin(generation);
             return;
         }
         catch (ClassCastException | IllegalArgumentException e) {
             logger.error("Non-recoverable error during token renewal: {}", e.getMessage());
-            stopScheduling();
+            stopScheduling(generation);
             return;
         }
 
         if (tokenInfo.ttlSeconds == 0) {
             logger.info("Renewed token has TTL zero. Stopping renewal for non-expiring token");
-            setSessionToken(newToken);
+            installTokenAndSchedule(newToken, tokenInfo, generation);
             return;
         }
 
@@ -458,12 +605,12 @@ public final class TtlAwareSessionManager implements SessionManager {
         if (delay <= 0) {
             // Token is already past renewal threshold; renew immediately
             logger.info("Token is past renewal threshold during renewal, re-authenticating");
-            attemptLogin();
+            attemptLogin(generation);
             return;
         }
 
         logger.debug("Successfully renewed the token");
-        setSessionToken(newToken);
+        installTokenAndSchedule(newToken, tokenInfo, generation);
     }
 
     /**
@@ -523,7 +670,10 @@ public final class TtlAwareSessionManager implements SessionManager {
      * Attempt a login via clientAuthentication class, and reschedule
      * in case of a recoverable failure.
      */
-    private void attemptLogin() {
+    private void attemptLogin(final long generation) {
+        if (!isCurrentGeneration(generation)) {
+            return;
+        }
 
         try {
             VaultToken newToken = clientAuthentication.login();
@@ -544,17 +694,15 @@ public final class TtlAwareSessionManager implements SessionManager {
 
             logger.info("Vault login successful. New TTL: {}, Renewable: {}",
                     tokenInfo.ttlSeconds, tokenInfo.renewable);
-            setSessionToken(newToken);
+            installTokenAndSchedule(newToken, tokenInfo, generation);
         }
         catch (VaultException e) {
             logger.warn("Recoverable authentication failure, rescheduling renewal : {}", e.getMessage());
-            stopScheduling();
-            scheduledRenewal.set(scheduler.schedule(this::renewTokenAsync,
-                    Instant.now().plusMillis(10_000)));
+            scheduleAt(generation, Instant.now().plusMillis(10_000));
         }
         catch (ClassCastException | IllegalArgumentException e) {
             logger.error("Non-recoverable authentication failure: {}", e.getMessage());
-            stopScheduling();
+            stopScheduling(generation);
         }
     }
 
@@ -567,15 +715,17 @@ public final class TtlAwareSessionManager implements SessionManager {
     }
 
     /**
-     * Sets the current token and schedules its renewal if applicable.
+     * Returns whether the specified renewal generation is still current.
      *
-     * @param token
-     *      Can be either a Null, VaultToken or a LoginToken
+     * @param generation
+     *     The generation to check.
+     *
+     * @return
+     *     True if the generation is current and the manager is open.
      */
-    public void setSessionToken(final VaultToken token) {
-        if (token != null && !token.getToken().isEmpty()) {
-            this.token.set(token);
+    private boolean isCurrentGeneration(final long generation) {
+        synchronized (renewalLock) {
+            return !closed && generation == renewalGeneration;
         }
-        scheduleRenewal(token);
     }
 }
