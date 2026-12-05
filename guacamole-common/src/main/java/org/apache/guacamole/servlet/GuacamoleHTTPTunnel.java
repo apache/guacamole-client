@@ -49,6 +49,7 @@ class GuacamoleHTTPTunnel extends DelegatingGuacamoleTunnel {
      */
     public GuacamoleHTTPTunnel(GuacamoleTunnel wrappedTunnel) {
         super(wrappedTunnel);
+        access();
     }
 
     /**
@@ -60,8 +61,9 @@ class GuacamoleHTTPTunnel extends DelegatingGuacamoleTunnel {
 
     /**
      * Returns the time this tunnel was last accessed, as the number of
-     * milliseconds since midnight January 1, 1970 GMT. Tunnel access must
-     * be explicitly marked through calls to the access() function.
+     * milliseconds since midnight January 1, 1970 GMT. New tunnels start
+     * with their creation time. Subsequent access must be explicitly marked
+     * through calls to the access() function.
      *
      * @return
      *     The time this tunnel was last accessed.
