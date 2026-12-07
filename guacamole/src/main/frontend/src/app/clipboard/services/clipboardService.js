@@ -244,6 +244,39 @@ angular.module('clipboard').factory('clipboardService', ['$injector',
     };
 
     /**
+     * Returns whether the two given Blobs have identical type and contents.
+     *
+     * @param {Blob} a
+     *     The first Blob to compare.
+     *
+     * @param {Blob} b
+     *     The second Blob to compare.
+     *
+     * @returns {Promise.<Boolean>}
+     *     A promise that resolves with true if the given Blobs are identical,
+     *     false otherwise.
+     */
+    service.blobsEqual = function blobsEqual(a, b) {
+
+        if (a === b)
+            return Promise.resolve(true);
+
+        if (a.type !== b.type || a.size !== b.size)
+            return Promise.resolve(false);
+
+        return Promise.all([ a.arrayBuffer(), b.arrayBuffer() ]).then(function compare(buffers) {
+            const x = new Uint8Array(buffers[0]);
+            const y = new Uint8Array(buffers[1]);
+            for (let i = 0; i < x.length; i++) {
+                if (x[i] !== y[i])
+                    return false;
+            }
+            return true;
+        });
+
+    };
+
+    /**
      * Parses the given data URL, returning its decoded contents as a new Blob.
      * If the URL is not a valid data URL, null will be returned instead.
      *
