@@ -215,13 +215,6 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
             case 'sol':
                 if (value === 'connected' || value === 'connecting' || value === 'disconnected')
                     state.sol = value;
-
-                // Read the power state once chassis control is possible, so
-                // the badge does not stay "unknown" until a manual refresh
-                if (value === 'connected' && state.access === 'control' && !record.refreshed) {
-                    record.refreshed = true;
-                    service.send(record.managedClient, 'refresh-status');
-                }
                 break;
 
             case 'identify':
@@ -303,8 +296,7 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
                 managedClient : managedClient,
                 pending       : {},
                 writer        : null,
-                buffer        : '',
-                refreshed     : false
+                buffer        : ''
             };
             records.set(guacClient, record);
 
