@@ -58,6 +58,7 @@
 #ipmi-status-overlay .ipmi-power-off         { background: #b71c1c; }
 #ipmi-status-overlay .ipmi-power-unknown     { background: #888; }
 #ipmi-status-overlay .ipmi-health-connected  { background: #1565c0; }
+#ipmi-status-overlay .ipmi-health-connecting { background: #888; }
 #ipmi-status-overlay .ipmi-health-disconnected { background: #b71c1c; }
 
 .ipmi-control .ipmi-power-badge,
@@ -76,6 +77,7 @@
 .ipmi-control .ipmi-power-off         { background: #b71c1c; }
 .ipmi-control .ipmi-power-unknown     { background: #888; }
 .ipmi-control .ipmi-health-connected  { background: #1565c0; }
+.ipmi-control .ipmi-health-connecting { background: #888; }
 .ipmi-control .ipmi-health-disconnected { background: #b71c1c; }
 
 .ipmi-control .ipmi-refresh,

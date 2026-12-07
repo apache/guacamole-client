@@ -18,181 +18,392 @@
  */
 
 /**
- * A service which maintains the out-of-band chassis state (power, SOL health,
- * System Event Log, last command result) for IPMI connections, communicating
- * with the guacd IPMI module over the dedicated "ipmi-control" pipe stream.
+ * A service which maintains the out-of-band chassis state (power, SOL state,
+ * identify interval, access level, last command result) for IPMI connections.
+ * Requests go to the guacd IPMI module over the inbound "ipmi-control" pipe,
+ * one "<id> <action>" line per request. State and results arrive as text
+ * lines on the outbound "ipmi-status" pipe, which the server opens for every
+ * user. The System Event Log arrives as a normal file download.
  *
- * State is held per ManagedClient and persists independently of any directive
- * lifecycle, so both the always-visible status badge and the (menu-scoped,
- * repeatedly destroyed) control panel can be thin views over a single source
- * of truth.
+ * State is held per Guacamole.Client instance and persists independently of
+ * any directive lifecycle, so both the always-visible status badge and the
+ * (menu-scoped, repeatedly destroyed) control panel can be thin views over a
+ * single source of truth. Reconnecting replaces the ManagedClient and its
+ * Guacamole.Client, so a reconnected client gets fresh state and a newly
+ * registered status handler.
  */
 angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector',
         function ipmiControlService($rootScope, $injector) {
 
     // Required services
+    const $timeout      = $injector.get('$timeout');
     const ManagedClient = $injector.get('ManagedClient');
 
     /**
-     * The name of the bidirectional control pipe stream, matching
+     * The name of the inbound (client to server) request pipe, matching
      * GUAC_IPMI_CONTROL_PIPE_NAME on the server.
      *
      * @constant
      * @type String
      */
-    const PIPE_NAME = 'ipmi-control';
+    const CONTROL_PIPE_NAME = 'ipmi-control';
+
+    /**
+     * The name of the outbound (server to client) status pipe.
+     *
+     * @constant
+     * @type String
+     */
+    const STATUS_PIPE_NAME = 'ipmi-status';
+
+    /**
+     * The only status protocol version this client understands. The server
+     * sends "version <n>" as the first status line.
+     *
+     * @constant
+     * @type String
+     */
+    const STATUS_VERSION_LINE = 'version 1';
+
+    /**
+     * The number of milliseconds to wait for the result of a request before
+     * giving up on it.
+     *
+     * @constant
+     * @type Number
+     */
+    const REQUEST_TIMEOUT = 30000;
+
+    /**
+     * The pattern matching a "result" status line. The groups are the request
+     * id ("-" if the result does not answer a request of this client), the
+     * status (ok, busy, denied, or error), and the optional free text.
+     *
+     * @constant
+     * @type RegExp
+     */
+    const RESULT_LINE = /^result (\S+) (ok|busy|denied|error)(?: (.*))?$/;
 
     const service = {};
 
     /**
-     * Per-ManagedClient chassis state, keyed by ManagedClient id.
+     * Internal per-connection records, keyed by Guacamole.Client instance.
+     * Each record holds the public state object, the pending requests, the
+     * request writer, the partial status line received so far, and the
+     * ManagedClient used to send the initial status refresh. Entries
+     * go away with their Guacamole.Client.
      *
-     * @type Object.<String, Object>
+     * @type WeakMap.<Guacamole.Client, Object>
      */
-    const states = {};
+    const records = new WeakMap();
 
     /**
-     * The outbound control writer for each ManagedClient, keyed by id and
-     * created lazily on first command.
-     *
-     * @type Object.<String, Guacamole.StringWriter>
-     */
-    const writers = {};
-
-    /**
-     * A monotonically increasing counter used to generate unique command
-     * identifiers so results can be correlated with their requests.
+     * A monotonically increasing counter used to generate request ids.
      *
      * @type Number
      */
     let nextId = 0;
 
     /**
-     * Applies the given inbound control message to the state of the given
-     * client, within an Angular digest.
+     * Recomputes the busy flag of the given record from its pending requests.
      *
-     * @param {Object} state
-     *     The chassis state object to update.
-     *
-     * @param {Object} msg
-     *     The parsed inbound JSON message.
+     * @param {Object} record
+     *     The internal record to update.
      */
-    const handleMessage = function handleMessage(state, msg) {
-        $rootScope.$evalAsync(function applyMessage() {
+    const updateBusy = function updateBusy(record) {
+        record.state.busy = Object.keys(record.pending).length > 0;
+    };
 
-            // Any recognized inbound message concludes the outstanding command
-            state.busy = false;
+    /**
+     * Removes the pending request having the given id, cancelling its
+     * timeout. Does nothing if no such request is pending.
+     *
+     * @param {Object} record
+     *     The internal record owning the request.
+     *
+     * @param {String} id
+     *     The id of the request to remove.
+     *
+     * @returns {Boolean}
+     *     true if a pending request was removed, false otherwise.
+     */
+    const clearPending = function clearPending(record, id) {
 
-            switch (msg.type) {
+        const request = record.pending[id];
+        if (!request)
+            return false;
 
-                case 'state':
-                    if (msg.power) {
-                        state.power = msg.power;
-                        // A power value means an authoritative status query
-                        // completed; record when it was last checked.
-                        state.lastUpdated = new Date();
-                    }
-                    if (msg.health) state.health = msg.health;
-                    break;
+        $timeout.cancel(request.timer);
+        delete record.pending[id];
+        updateBusy(record);
+        return true;
 
-                case 'result':
-                    state.message = msg.message;
-                    state.messageError = (msg.ok === false);
-                    break;
+    };
 
-                case 'sel':
-                    state.sel = msg.error ? ('[' + msg.error + ']') : (msg.text || '');
-                    break;
+    /**
+     * Applies a "result" status line to the given record. Only a result for
+     * one of this client's own pending requests concludes a request. A result
+     * with id "-" (not tied to a request, e.g. a boot override set through
+     * the connection parameters menu) is shown without touching the pending
+     * requests. A result for an id that is not pending (e.g. one that already
+     * timed out) is ignored.
+     *
+     * @param {Object} record
+     *     The internal record to update.
+     *
+     * @param {String} line
+     *     The complete "result" status line.
+     */
+    const handleResult = function handleResult(record, line) {
 
-            }
+        const match = RESULT_LINE.exec(line);
+        if (!match)
+            return;
+
+        const id = match[1];
+        if (id !== '-' && !clearPending(record, id))
+            return;
+
+        record.state.result = {
+            status : match[2],
+            text   : match[3] || ''
+        };
+
+    };
+
+    /**
+     * Applies one complete status line to the given record. Must be called
+     * within an Angular digest.
+     *
+     * @param {Object} record
+     *     The internal record to update.
+     *
+     * @param {String} line
+     *     The status line, without its terminating newline.
+     */
+    const handleLine = function handleLine(record, line) {
+
+        const state = record.state;
+
+        // The first line decides whether the channel is understood at all
+        if (state.supported === null) {
+            state.supported = (line === STATUS_VERSION_LINE);
+            return;
+        }
+
+        if (!state.supported)
+            return;
+
+        const space = line.indexOf(' ');
+        const keyword = space === -1 ? line : line.substring(0, space);
+        const value = space === -1 ? '' : line.substring(space + 1);
+
+        switch (keyword) {
+
+            case 'access':
+                if (value === 'control' || value === 'read-only' || value === 'no-power')
+                    state.access = value;
+                break;
+
+            case 'power':
+                if (value === 'on' || value === 'off' || value === 'unknown') {
+                    state.power = value;
+                    state.lastUpdated = new Date();
+                }
+                break;
+
+            case 'sol':
+                if (value === 'connected' || value === 'connecting' || value === 'disconnected')
+                    state.sol = value;
+
+                // Read the power state once chassis control is possible, so
+                // the badge does not stay "unknown" until a manual refresh
+                if (value === 'connected' && state.access === 'control' && !record.refreshed) {
+                    record.refreshed = true;
+                    service.send(record.managedClient, 'refresh-status');
+                }
+                break;
+
+            case 'identify':
+                if (/^[0-9]+$/.test(value))
+                    state.identifyInterval = parseInt(value, 10);
+                break;
+
+            case 'result':
+                handleResult(record, line);
+                break;
+
+        }
+
+    };
+
+    /**
+     * Registers the handler for the "ipmi-status" pipe of the given
+     * ManagedClient, which splits the received text into lines and applies
+     * each to the given record.
+     *
+     * @param {ManagedClient} managedClient
+     *     The ManagedClient whose status pipe should be handled.
+     *
+     * @param {Object} record
+     *     The internal record to update.
+     */
+    const registerStatusHandler = function registerStatusHandler(managedClient, record) {
+        ManagedClient.registerDeferredPipeHandler(managedClient, STATUS_PIPE_NAME,
+                function statusPipeHandler(stream) {
+
+            const reader = new Guacamole.StringReader(stream);
+
+            reader.ontext = function ontext(text) {
+                $rootScope.$evalAsync(function applyStatusText() {
+
+                    const lines = (record.buffer + text).split('\n');
+                    record.buffer = lines.pop();
+                    lines.forEach(function applyLine(line) {
+                        handleLine(record, line);
+                    });
+
+                });
+            };
+
         });
     };
 
     /**
-     * Returns the chassis state object for the given ManagedClient, creating
-     * and initializing it (registering the inbound pipe handler and requesting
-     * an authoritative status) on first access.
+     * Returns the internal record for the given ManagedClient, creating it
+     * and registering the status pipe handler on first access.
      *
-     * @param {ManagedClient} client
-     *     The IPMI ManagedClient whose chassis state is desired.
+     * @param {ManagedClient} managedClient
+     *     The IPMI ManagedClient whose record is desired.
      *
      * @returns {Object}
-     *     The chassis state object for the given client.
+     *     The internal record, or null if the ManagedClient has no
+     *     Guacamole.Client.
      */
-    service.getState = function getState(client) {
+    const getRecord = function getRecord(managedClient) {
 
-        const id = client.id;
+        const guacClient = managedClient && managedClient.client;
+        if (!guacClient)
+            return null;
 
-        if (!states[id]) {
+        let record = records.get(guacClient);
+        if (!record) {
 
-            const state = {
-                power        : 'unknown',
-                health       : 'sol-disconnected',
-                sel          : null,
-                message      : null,
-                messageError : false,
-                busy         : false,
-                lastUpdated  : null
+            record = {
+                state : {
+                    supported        : null,
+                    access           : null,
+                    power            : 'unknown',
+                    sol              : 'disconnected',
+                    identifyInterval : null,
+                    result           : null,
+                    busy             : false,
+                    lastUpdated      : null
+                },
+                managedClient : managedClient,
+                pending       : {},
+                writer        : null,
+                buffer        : '',
+                refreshed     : false
             };
-            states[id] = state;
+            records.set(guacClient, record);
 
-            // Register the inbound control handler and request an initial
-            // authoritative state as soon as the underlying client exists
-            if (client.client) {
-                ManagedClient.registerDeferredPipeHandler(client, PIPE_NAME,
-                        function pipeHandler(stream) {
-                    const reader = new Guacamole.StringReader(stream);
-                    let received = '';
-                    reader.ontext = function ontext(text) { received += text; };
-                    reader.onend = function onend() {
-                        try { handleMessage(state, JSON.parse(received)); }
-                        catch (ignore) { /* ignore malformed messages */ }
-                    };
-                });
-                service.send(client, 'refresh-status');
-            }
+            registerStatusHandler(managedClient, record);
 
         }
 
-        return states[id];
+        return record;
 
     };
 
     /**
-     * Sends the given command to the given client over the control pipe,
-     * generating a unique correlation id and marking the client busy.
+     * Returns the chassis state object for the given ManagedClient. The
+     * object has these properties:
      *
-     * @param {ManagedClient} client
+     * - supported: null until the first status line arrives, then true only
+     *   if that line was "version 1".
+     * - access: null, "control", "read-only" or "no-power".
+     * - power: "on", "off" or "unknown".
+     * - sol: "connected", "connecting" or "disconnected".
+     * - identifyInterval: the identify duration in seconds, or null.
+     * - result: null, or an object with "status" (ok, busy, denied, error or
+     *   timeout) and "text" (the server's free text, possibly empty).
+     * - busy: true while requests of this client await their results.
+     * - lastUpdated: when a power line last arrived, or null.
+     *
+     * @param {ManagedClient} managedClient
+     *     The IPMI ManagedClient whose chassis state is desired.
+     *
+     * @returns {Object}
+     *     The chassis state object for the given client, or null if the
+     *     ManagedClient has no Guacamole.Client.
+     */
+    service.getState = function getState(managedClient) {
+        const record = getRecord(managedClient);
+        return record ? record.state : null;
+    };
+
+    /**
+     * Sends the given action to the given client over the control pipe as an
+     * "<id> <action>" line, and tracks it as pending until its result
+     * arrives, the pipe is refused or fails, or REQUEST_TIMEOUT elapses.
+     *
+     * @param {ManagedClient} managedClient
      *     The IPMI ManagedClient to command.
      *
-     * @param {String} command
-     *     The command to send (e.g. "power-on", "identify", "read-sel").
+     * @param {String} action
+     *     The action to send (e.g. "power-on", "identify", "read-sel").
      */
-    service.send = function send(client, command) {
+    service.send = function send(managedClient, action) {
 
-        const guacClient = client && client.client;
-        if (!guacClient)
+        const record = getRecord(managedClient);
+        if (!record)
             return;
 
-        const id = client.id;
-
         // Lazily open the outbound control pipe for this client
-        if (!writers[id]) {
-            const stream = guacClient.createPipeStream('application/json', PIPE_NAME);
-            writers[id] = new Guacamole.StringWriter(stream);
+        if (!record.writer) {
+
+            const stream = managedClient.client.createPipeStream('text/plain', CONTROL_PIPE_NAME);
+            const writer = new Guacamole.StringWriter(stream);
+
+            // A refused or failed pipe loses every request sent over it
+            writer.onack = function onack(status) {
+                if (!status.isError())
+                    return;
+
+                $rootScope.$evalAsync(function applyWriterError() {
+                    if (record.writer === writer)
+                        record.writer = null;
+
+                    Object.keys(record.pending).forEach(function failRequest(id) {
+                        clearPending(record, id);
+                    });
+
+                    record.state.result = {
+                        status : 'error',
+                        text   : status.message || ''
+                    };
+                });
+            };
+
+            record.writer = writer;
+
         }
 
-        writers[id].sendText(JSON.stringify({
-            type    : 'command',
-            command : command,
-            id      : 'c' + (nextId++)
-        }) + '\n');
+        const id = 'c' + (nextId++).toString(36);
 
-        const state = states[id];
-        if (state) {
-            state.busy = true;
-            state.message = null;
-        }
+        record.pending[id] = {
+            action : action,
+            timer  : $timeout(function requestTimedOut() {
+                if (clearPending(record, id))
+                    record.state.result = { status : 'timeout', text : '' };
+            }, REQUEST_TIMEOUT)
+        };
+
+        record.state.result = null;
+        updateBusy(record);
+
+        record.writer.sendText(id + ' ' + action + '\n');
 
     };
 

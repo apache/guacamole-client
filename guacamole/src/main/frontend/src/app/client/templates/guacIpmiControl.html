@@ -1,4 +1,4 @@
-<div class="ipmi-control"><div class="ipmi-control-body" ng-if="state">
+<div class="ipmi-control"><div class="ipmi-control-body" ng-if="state.supported">
 
     <!-- Chassis status -->
     <div class="ipmi-status">
@@ -6,14 +6,14 @@
             {{('CLIENT.IPMI_POWER_' + ((state.power || 'unknown') | uppercase)) | translate}}
         </span>
         <span class="ipmi-health-badge"
-              ng-class="state.health === 'sol-connected' ? 'ipmi-health-connected' : 'ipmi-health-disconnected'">
-            {{('CLIENT.IPMI_HEALTH_' + (state.health === 'sol-connected' ? 'CONNECTED' : 'DISCONNECTED')) | translate}}
+              ng-class="'ipmi-health-' + state.sol">
+            {{('CLIENT.IPMI_HEALTH_' + (state.sol | uppercase)) | translate}}
         </span>
         <!-- While a command is in flight, show a spinner in place of Refresh -->
         <span class="ipmi-working" ng-if="state.busy">
             <span class="ipmi-spinner"></span>{{'CLIENT.IPMI_WORKING' | translate}}
         </span>
-        <button class="ipmi-refresh" ng-click="refresh()" ng-hide="state.busy">
+        <button class="ipmi-refresh" ng-click="refresh()" ng-if="state.access === 'control' && !state.busy">
             {{'CLIENT.IPMI_ACTION_REFRESH' | translate}}
         </button>
     </div>
@@ -24,12 +24,12 @@
     </p>
 
     <!-- Last command result -->
-    <p class="ipmi-message" ng-if="state.message" ng-class="{ 'ipmi-message-error': state.messageError }">
-        {{state.message}}
+    <p class="ipmi-message" ng-if="state.result" ng-class="{ 'ipmi-message-error': state.result.status !== 'ok' }">
+        {{state.result.text}}
     </p>
 
     <!-- Confirmation prompt for destructive actions -->
-    <div class="ipmi-confirm" ng-if="pending">
+    <div class="ipmi-confirm" ng-if="pending && state.access === 'control'">
         <p>{{'CLIENT.IPMI_CONFIRM_PROMPT' | translate}}</p>
         <p class="ipmi-confirm-action">{{('CLIENT.IPMI_ACTION_' + pendingKey) | translate}}</p>
         <button class="ipmi-danger" ng-click="confirm()">{{'CLIENT.IPMI_ACTION_CONFIRM' | translate}}</button>
@@ -37,7 +37,7 @@
     </div>
 
     <!-- Power controls -->
-    <div class="ipmi-actions" ng-hide="pending">
+    <div class="ipmi-actions" ng-if="!pending && state.access === 'control'">
         <button ng-click="power_action('power-on')"    ng-disabled="state.busy">{{'CLIENT.IPMI_ACTION_POWER_ON' | translate}}</button>
         <button ng-click="power_action('soft-shutdown')" ng-disabled="state.busy">{{'CLIENT.IPMI_ACTION_SOFT_SHUTDOWN' | translate}}</button>
         <button ng-click="power_action('power-cycle')"  ng-disabled="state.busy" class="ipmi-danger">{{'CLIENT.IPMI_ACTION_POWER_CYCLE' | translate}}</button>
@@ -47,14 +47,14 @@
     </div>
 
     <!-- Chassis / SOL utilities -->
-    <div class="ipmi-actions" ng-hide="pending">
+    <div class="ipmi-actions" ng-if="!pending && state.access === 'control'">
         <button ng-click="identify()"  ng-disabled="state.busy">{{'CLIENT.IPMI_ACTION_IDENTIFY' | translate}}</button>
         <button ng-click="sendBreak()" ng-disabled="state.busy">{{'CLIENT.IPMI_ACTION_SEND_BREAK' | translate}}</button>
         <button ng-click="readSel()"   ng-disabled="state.busy">{{'CLIENT.IPMI_ACTION_READ_SEL' | translate}}</button>
     </div>
 
     <!-- System Event Log -->
-    <div class="ipmi-sel" ng-if="state.sel !== null">
+    <div class="ipmi-sel" ng-if="state.sel">
         <h4>{{'CLIENT.IPMI_SECTION_SEL' | translate}}</h4>
         <pre>{{state.sel}}</pre>
     </div>

@@ -163,6 +163,7 @@
         "IPMI_POWER_OFF"               : "Power Off",
         "IPMI_POWER_UNKNOWN"           : "Power Unknown",
         "IPMI_HEALTH_CONNECTED"        : "SOL Connected",
+        "IPMI_HEALTH_CONNECTING"       : "SOL Connecting",
         "IPMI_HEALTH_DISCONNECTED"     : "SOL Disconnected",
         "IPMI_ACTION_REFRESH"          : "Refresh",
         "IPMI_WORKING"                 : "Working…",
