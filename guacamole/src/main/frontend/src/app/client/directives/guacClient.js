@@ -56,6 +56,8 @@ angular.module('client').directive('guacClient', [function guacClient() {
         // Required services
         const $rootScope = $injector.get('$rootScope');
         const $window = $injector.get('$window');
+        const clipboardService = $injector.get('clipboardService');
+        const preferenceService = $injector.get('preferenceService');
             
         /**
          * Whether the local, hardware mouse cursor is in use.
@@ -167,6 +169,22 @@ angular.module('client').directive('guacClient', [function guacClient() {
          * @type Promise
          */
         let keyQueue = null;
+
+        /**
+         * The keysym of the "V" key currently held as part of a paste
+         * shortcut (Ctrl+V or Cmd+V), or null if no such key is held.
+         *
+         * @type number
+         */
+        let pasteKeyDown = null;
+
+        /**
+         * Whether a paste event is expected as a result of the most recent
+         * press of a paste shortcut, and has not yet been received.
+         *
+         * @type boolean
+         */
+        let pasteExpected = false;
 
         /**
          * Updates the scale of the attached Guacamole.Client based on current window
@@ -811,9 +829,72 @@ angular.module('client').directive('guacClient', [function guacClient() {
             ManagedClient.setClipboard($scope.client, data);
         });
 
+        /**
+         * Returns whether the given key, pressed with the modifiers currently
+         * held, is a paste shortcut (Ctrl+V, Ctrl+Shift+V, or Cmd+V). AltGr+V,
+         * which may be reported as Ctrl+Alt+V, is not a paste shortcut.
+         *
+         * @param {number} keysym
+         *     The keysym of the pressed key.
+         *
+         * @param {Guacamole.Keyboard} keyboard
+         *     The keyboard that received the key press.
+         *
+         * @returns {boolean}
+         *     true if the given key press is a paste shortcut, false
+         *     otherwise.
+         */
+        const isPasteShortcut = function isPasteShortcut(keysym, keyboard) {
+            const modifiers = keyboard.modifiers;
+            return (keysym === 0x76 || keysym === 0x56)
+                && ((modifiers.ctrl && !modifiers.alt) || modifiers.command);
+        };
+
+        /**
+         * Returns a promise which resolves once the paste resulting from the
+         * most recent paste shortcut has been handled and any clipboard data
+         * sent as a result has been fully sent, or once the maximum allowed
+         * delay for key events has elapsed since that shortcut was pressed,
+         * whichever comes first. Further paste events are ignored once the
+         * returned promise resolves.
+         *
+         * @param {number} pressedAt
+         *     The time that the paste shortcut was pressed, in milliseconds
+         *     since the epoch.
+         *
+         * @returns {Promise}
+         *     A promise which resolves once the paste has settled. This
+         *     promise is never rejected.
+         */
+        const settle = function settle(pressedAt) {
+
+            const pasted = new Promise((resolve) => setTimeout(resolve, 0))
+                .then(() => clipboardService.getPendingPaste())
+                .then(() => isSendUnsettled() ? $scope.client.lastClipboardSend : null);
+
+            return raceDeadline(pasted, pressedAt + KEY_SYNC_TIMEOUT).then(() => {
+                pasteExpected = false;
+            });
+
+        };
+
         // Translate local keydown events to remote keydown events if keyboard is enabled
         $scope.$on('guacKeydown', function keydownListener(event, keysym, keyboard) {
             if ($scope.client.clientProperties.focused) {
+
+                // Allow the browser to perform its paste action for the first
+                // press of a paste shortcut, delaying the key press until
+                // any clipboard synchronization has completed and any pasted
+                // image has been sent
+                if (pasteKeyDown === null && keyboard && isPasteShortcut(keysym, keyboard)) {
+                    const pressedAt = Date.now();
+                    pasteKeyDown = keysym;
+                    pasteExpected = true;
+                    keyQueue = (keyQueue || waitForKeySync()).then(() => settle(pressedAt));
+                    sendKey(1, keysym);
+                    return;
+                }
+
                 sendKey(1, keysym);
                 event.preventDefault();
             }
@@ -821,6 +902,13 @@ angular.module('client').directive('guacClient', [function guacClient() {
         
         // Translate local keyup events to remote keyup events if keyboard is enabled
         $scope.$on('guacKeyup', function keyupListener(event, keysym, keyboard) {
+
+            // The paste shortcut is no longer held once its "V" key is truly
+            // released (automatic key repeat releases keys without updating
+            // the pressed state)
+            if (keysym === pasteKeyDown && !(keyboard && keyboard.pressed[keysym]))
+                pasteKeyDown = null;
+
             if ($scope.client.clientProperties.focused) {
                 sendKey(0, keysym);
                 event.preventDefault();
@@ -837,6 +925,51 @@ angular.module('client').directive('guacClient', [function guacClient() {
         $scope.$on('guacSyntheticKeyup', function syntheticKeyupListener(event, keysym) {
             if ($scope.client.clientProperties.focused)
                 sendKey(0, keysym);
+        });
+
+        // Handle paste events resulting from paste shortcuts, sending any
+        // pasted image to the remote desktop
+        $scope.$on('guacPaste', function pasteListener(event, e) {
+
+            if (!$scope.client || !$scope.client.clientProperties.focused)
+                return;
+
+            // Paste events resulting from a paste shortcut (including those
+            // fired by native key repeat while the shortcut is held) must not
+            // insert anything into the input sink: the remote desktop performs
+            // its own paste for the forwarded key press, and inserted text
+            // would otherwise also be typed by Guacamole.Keyboard's handling
+            // of "input" events. Pastes from elsewhere (such as the browser's
+            // Edit menu or context menu) keep their default behavior unless
+            // an image is sent below, as text pasted that way is typed into
+            // the remote desktop via those same "input" events.
+            if (pasteExpected || pasteKeyDown !== null) {
+
+                event.preventDefault();
+
+                // Handle only one paste event per press of a paste shortcut
+                if (!pasteExpected)
+                    return;
+
+                pasteExpected = false;
+
+            }
+
+            const clipboardData = e.clipboardData;
+            if (!clipboardData)
+                return;
+
+            const file = Array.from(clipboardData.files || []).find((item) => /^image\//.test(item.type));
+            if (!file)
+                return;
+
+            // Non-empty text takes precedence unless images are preferred
+            if (clipboardData.getData('text/plain') && !preferenceService.preferences.preferImageClipboard)
+                return;
+
+            event.preventDefault();
+            clipboardService.handlePastedImage(file);
+
         });
 
         // Track clipboard synchronization status

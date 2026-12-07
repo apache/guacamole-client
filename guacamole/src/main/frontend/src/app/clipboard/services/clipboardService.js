@@ -127,6 +127,23 @@ angular.module('clipboard').factory('clipboardService', ['$injector',
     let lastMatchedRead = null;
 
     /**
+     * The promise associated with the handling of the most recently pasted
+     * image, or null if no pasted image is currently being handled.
+     *
+     * @type Promise
+     */
+    let pendingPaste = null;
+
+    /**
+     * The promise associated with the current clipboard resynchronization,
+     * resolved once any data read from the local clipboard has been stored,
+     * or null if no resynchronization is in progress.
+     *
+     * @type Promise
+     */
+    let pendingResync = null;
+
+    /**
      * Reference to the window.document object.
      *
      * @private
@@ -1152,6 +1169,54 @@ angular.module('clipboard').factory('clipboardService', ['$injector',
     };
 
     /**
+     * Sets the content of the internal clipboard to the given image, which
+     * has been pasted from the local clipboard. As the image came from the
+     * local clipboard, the local clipboard is not modified. A "guacClipboard"
+     * event will be broadcast with the assigned data once the operation has
+     * completed.
+     *
+     * @param {File} file
+     *     The pasted image.
+     *
+     * @return {Promise}
+     *     A promise that will resolve after the clipboard content has been
+     *     set. This promise is always resolved.
+     */
+    service.handlePastedImage = function handlePastedImage(file) {
+
+        // Allow any in-progress resynchronization (such as one triggered by
+        // the window regaining focus) to store what it read first, so that
+        // the same image is recognized rather than sent twice
+        const resynced = pendingResync ? pendingResync['catch'](angular.noop) : $q.resolve();
+
+        const paste = pendingPaste = resynced.then(() => canonicalize(new ClipboardData({
+            type : file.type,
+            data : file
+        }))).then((data) => setClipboardInternal(data, true));
+
+        paste['finally'](function pasteHandled() {
+            if (pendingPaste === paste)
+                pendingPaste = null;
+        });
+
+        return paste;
+
+    };
+
+    /**
+     * Returns a promise which resolves once the most recently pasted image
+     * has been handled, as by service.handlePastedImage().
+     *
+     * @return {Promise}
+     *     A promise that will resolve once the most recently pasted image has
+     *     been handled, or a resolved promise if no pasted image is
+     *     currently being handled.
+     */
+    service.getPendingPaste = function getPendingPaste() {
+        return pendingPaste || $q.resolve();
+    };
+
+    /**
      * Resynchronizes the local and internal clipboards, setting the contents
      * of the internal clipboard to that of the local clipboard (if local
      * clipboard access is granted) and broadcasting a "guacClipboard" event
@@ -1160,7 +1225,7 @@ angular.module('clipboard').factory('clipboardService', ['$injector',
      */
     service.resyncClipboard = function resyncClipboard() {
         $rootScope.$broadcast('clipboardSyncInProgress', true);
-        getLocalClipboard().then(function clipboardRead(data) {
+        const resync = pendingResync = getLocalClipboard().then(function clipboardRead(data) {
 
             // Data read from the local clipboard is never written back to the
             // local clipboard, as doing so would discard any other formats
@@ -1189,6 +1254,11 @@ angular.module('clipboard').factory('clipboardService', ['$injector',
             // Clipboard sync state must be cleared on failure so that
             // handleMouseEvents(e) won't be blocked.
             $rootScope.$broadcast('clipboardSyncInProgress', false);
+        });
+
+        resync['finally'](function resyncComplete() {
+            if (pendingResync === resync)
+                pendingResync = null;
         });
     };
 
