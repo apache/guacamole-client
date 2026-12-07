@@ -923,7 +923,7 @@
 
     "PROTOCOL_SPICE" : {
 
-        "FIELD_HEADER_CA_CERT"                     : "CA certificates (Base64):",
+        "FIELD_HEADER_CA_CERT"                     : "Certificate authority certificate:",
         "FIELD_HEADER_CERT_SUBJECT"                : "Certificate subject:",
         "FIELD_HEADER_CLIPBOARD_BUFFER_SIZE"       : "Clipboard buffer size:",
         "FIELD_HEADER_COLOR_DEPTH"                 : "Color depth:",
