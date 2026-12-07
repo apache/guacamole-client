@@ -44,7 +44,7 @@
     <div id="connection-warning" ng-show="isConnectionUnstable()">
         {{'CLIENT.TEXT_CLIENT_STATUS_UNSTABLE' | translate}}
     </div>
-
+    
     <!-- Always-visible IPMI chassis power indicator -->
     <div id="ipmi-status-overlay" ng-if="focusedClient.protocol === 'ipmi'">
         <guac-ipmi-status client="focusedClient"></guac-ipmi-status>
