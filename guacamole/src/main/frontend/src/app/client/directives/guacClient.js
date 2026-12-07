@@ -140,6 +140,35 @@ angular.module('client').directive('guacClient', [function guacClient() {
         let clipboardSyncInProgress = false;
 
         /**
+         * The maximum amount of time that key events may be delayed while
+         * waiting for clipboard synchronization or for clipboard data to be
+         * sent, in milliseconds, measured from the start of that
+         * synchronization or send.
+         *
+         * @constant
+         * @type Number
+         */
+        const KEY_SYNC_TIMEOUT = 2000;
+
+        /**
+         * The time that the current or most recent clipboard synchronization
+         * began, in milliseconds since the epoch, or 0 if no synchronization
+         * has yet occurred.
+         *
+         * @type Number
+         */
+        let syncStartedAt = 0;
+
+        /**
+         * A Promise which resolves once all key events currently delayed (and
+         * any mouse events queued behind them) have been sent, or null if no
+         * key events are currently delayed. This Promise is never rejected.
+         *
+         * @type Promise
+         */
+        let keyQueue = null;
+
+        /**
          * Updates the scale of the attached Guacamole.Client based on current window
          * size and "auto-fit" setting.
          */
@@ -255,7 +284,7 @@ angular.module('client').directive('guacClient', [function guacClient() {
             // Wait for any in-progress clipboard synchronization to complete.
             // This avoids the pasting of outdated clipboard content when guacamole
             // window regains focus.
-            waitForClipboardSync().then(() => {
+            const sendMouseState = () => {
 
                 // Send mouse state, show cursor if necessary
                 display.showCursor(!localCursor);
@@ -264,7 +293,20 @@ angular.module('client').directive('guacClient', [function guacClient() {
                 // Broadcast the mouse event
                 $rootScope.$broadcast(getMouseEventName(event), event, client);
 
-            });
+            };
+
+            // If key events are currently delayed, queue the mouse event
+            // behind them so that input is never reordered (a Shift+click or
+            // Ctrl+click must not arrive before the Shift or Ctrl press). The
+            // keys ahead have already waited for clipboard synchronization,
+            // subject to the same maximum delay that is applied here.
+            if (keyQueue)
+                enqueueInput(keyQueue.then(() => clipboardSyncInProgress
+                        ? raceDeadline(waitForClipboardSync(), getKeyDeadline()) : null),
+                    sendMouseState);
+
+            else
+                waitForClipboardSync().then(sendMouseState);
 
         };
 
@@ -292,6 +334,151 @@ angular.module('client').directive('guacClient', [function guacClient() {
                 checkClipboardSync();
             });
         }
+
+        /**
+         * Returns the time after which key events must no longer be delayed
+         * for the current clipboard synchronization or send, in milliseconds
+         * since the epoch.
+         *
+         * @returns {Number}
+         *     The time after which key events must no longer be delayed.
+         */
+        const getKeyDeadline = function getKeyDeadline() {
+            const sendStarted = $scope.client ? $scope.client.lastClipboardSendStarted : 0;
+            return Math.max(syncStartedAt, sendStarted) + KEY_SYNC_TIMEOUT;
+        };
+
+        /**
+         * Returns a promise which resolves once the given promise settles or
+         * the given time is reached, whichever comes first. The returned
+         * promise is never rejected, and no timer remains once it resolves.
+         *
+         * @param {Promise} promise
+         *     The promise to wait for.
+         *
+         * @param {number} deadline
+         *     The time after which waiting must stop, in milliseconds since
+         *     the epoch.
+         *
+         * @returns {Promise}
+         *     A promise which resolves once the given promise settles or the
+         *     deadline is reached.
+         */
+        const raceDeadline = function raceDeadline(promise, deadline) {
+
+            let timeout;
+            const deadlineReached = new Promise((resolve) => {
+                timeout = setTimeout(resolve, Math.max(0, deadline - Date.now()));
+            });
+
+            const done = () => clearTimeout(timeout);
+            return Promise.race([ promise, deadlineReached ]).then(done, done);
+
+        };
+
+        /**
+         * Returns whether clipboard data is currently being sent over the
+         * attached client, and that send began less than KEY_SYNC_TIMEOUT
+         * milliseconds ago.
+         *
+         * @returns {boolean}
+         *     true if clipboard data is currently being sent and key events
+         *     may still be delayed for that send, false otherwise.
+         */
+        const isSendUnsettled = function isSendUnsettled() {
+
+            const managedClient = $scope.client;
+            if (!managedClient || !managedClient.lastClipboardSend || managedClient.lastClipboardSendSettled)
+                return false;
+
+            // Stop waiting for any send that has exceeded the maximum allowed
+            // delay
+            return Date.now() < managedClient.lastClipboardSendStarted + KEY_SYNC_TIMEOUT;
+
+        };
+
+        /**
+         * Returns whether key events must currently be delayed due to
+         * in-progress clipboard synchronization or an in-progress clipboard
+         * send, taking into account the maximum allowed delay.
+         *
+         * @returns {boolean}
+         *     true if key events must currently be delayed, false otherwise.
+         */
+        const keyPending = function keyPending() {
+            return (clipboardSyncInProgress || isSendUnsettled())
+                && Date.now() < getKeyDeadline();
+        };
+
+        /**
+         * Returns a promise which resolves once any in-progress clipboard
+         * synchronization has completed and any clipboard data sent as a
+         * result has been fully sent, or once the maximum allowed delay for
+         * key events has elapsed, whichever comes first.
+         *
+         * @returns {Promise}
+         *     A promise which resolves once key events may be sent. This
+         *     promise is never rejected.
+         */
+        const waitForKeySync = function waitForKeySync() {
+
+            const synced = clipboardSyncInProgress
+                ? raceDeadline(waitForClipboardSync(), getKeyDeadline())
+                : Promise.resolve();
+
+            return synced.then(() => isSendUnsettled()
+                ? raceDeadline($scope.client.lastClipboardSend, getKeyDeadline())
+                : null);
+
+        };
+
+        /**
+         * Appends the given input event to the queue of delayed input events,
+         * sending that event once the given promise settles. The queue never
+         * enters a rejected state, even if sending fails.
+         *
+         * @param {Promise} ready
+         *     A promise which settles once the input event may be sent.
+         *
+         * @param {Function} send
+         *     A function which sends the input event.
+         */
+        const enqueueInput = function enqueueInput(ready, send) {
+
+            const queued = keyQueue = ready.then(send)['catch'](angular.noop);
+
+            queued.then(() => {
+                if (keyQueue === queued)
+                    keyQueue = null;
+            });
+
+        };
+
+        /**
+         * Sends the given key event over the attached client, first waiting
+         * for any in-progress clipboard synchronization or send to complete.
+         * Key events are always sent in order. If no wait is necessary, the
+         * key event is sent immediately.
+         *
+         * @param {number} pressed
+         *     1 if the key is pressed, 0 if the key is released.
+         *
+         * @param {number} keysym
+         *     The keysym of the key.
+         */
+        const sendKey = function sendKey(pressed, keysym) {
+
+            if (!keyQueue && !keyPending()) {
+                client.sendKeyEvent(pressed, keysym);
+                return;
+            }
+
+            enqueueInput(keyQueue || waitForKeySync(), () => {
+                if (client)
+                    client.sendKeyEvent(pressed, keysym);
+            });
+
+        };
 
         /**
          * Handles a mouse event originating from one of Guacamole's mouse
@@ -627,7 +814,7 @@ angular.module('client').directive('guacClient', [function guacClient() {
         // Translate local keydown events to remote keydown events if keyboard is enabled
         $scope.$on('guacKeydown', function keydownListener(event, keysym, keyboard) {
             if ($scope.client.clientProperties.focused) {
-                client.sendKeyEvent(1, keysym);
+                sendKey(1, keysym);
                 event.preventDefault();
             }
         });
@@ -635,7 +822,7 @@ angular.module('client').directive('guacClient', [function guacClient() {
         // Translate local keyup events to remote keyup events if keyboard is enabled
         $scope.$on('guacKeyup', function keyupListener(event, keysym, keyboard) {
             if ($scope.client.clientProperties.focused) {
-                client.sendKeyEvent(0, keysym);
+                sendKey(0, keysym);
                 event.preventDefault();
             }   
         });
@@ -643,18 +830,25 @@ angular.module('client').directive('guacClient', [function guacClient() {
         // Universally handle all synthetic keydown events
         $scope.$on('guacSyntheticKeydown', function syntheticKeydownListener(event, keysym) {
             if ($scope.client.clientProperties.focused)
-                client.sendKeyEvent(1, keysym);
+                sendKey(1, keysym);
         });
         
         // Universally handle all synthetic keyup events
         $scope.$on('guacSyntheticKeyup', function syntheticKeyupListener(event, keysym) {
             if ($scope.client.clientProperties.focused)
-                client.sendKeyEvent(0, keysym);
+                sendKey(0, keysym);
         });
 
         // Track clipboard synchronization status
         $rootScope.$on('clipboardSyncInProgress', function clipboardSyncStatus(event, status) {
+
+            // Note when synchronization begins, limiting how long key events
+            // may be delayed
+            if (status && !clipboardSyncInProgress)
+                syncStartedAt = Date.now();
+
             clipboardSyncInProgress = status;
+
         });
 
         /**
