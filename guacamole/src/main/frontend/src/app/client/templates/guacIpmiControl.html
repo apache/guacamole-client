@@ -25,7 +25,8 @@
 
     <!-- Last command result -->
     <p class="ipmi-message" ng-if="state.result" ng-class="{ 'ipmi-message-error': state.result.status !== 'ok' }">
-        {{state.result.text}}
+        {{('CLIENT.IPMI_RESULT_' + (state.result.status | uppercase)) | translate}}
+        <span class="ipmi-message-detail" ng-if="state.result.text">{{state.result.text}}</span>
     </p>
 
     <!-- Confirmation prompt for destructive actions -->
@@ -50,13 +51,7 @@
     <div class="ipmi-actions" ng-if="!pending && state.access === 'control'">
         <button ng-click="identify()"  ng-disabled="state.busy">{{'CLIENT.IPMI_ACTION_IDENTIFY' | translate}}</button>
         <button ng-click="sendBreak()" ng-disabled="state.busy">{{'CLIENT.IPMI_ACTION_SEND_BREAK' | translate}}</button>
-        <button ng-click="readSel()"   ng-disabled="state.busy">{{'CLIENT.IPMI_ACTION_READ_SEL' | translate}}</button>
-    </div>
-
-    <!-- System Event Log -->
-    <div class="ipmi-sel" ng-if="state.sel">
-        <h4>{{'CLIENT.IPMI_SECTION_SEL' | translate}}</h4>
-        <pre>{{state.sel}}</pre>
+        <button ng-click="readSel()"   ng-disabled="state.busy">{{'CLIENT.IPMI_ACTION_DOWNLOAD_SEL' | translate}}</button>
     </div>
 
 </div></div>

@@ -80,13 +80,13 @@
 .ipmi-control .ipmi-health-connecting { background: #888; }
 .ipmi-control .ipmi-health-disconnected { background: #b71c1c; }
 
-.ipmi-control .ipmi-refresh,
-.ipmi-control .ipmi-working {
+.ipmi-control .ipmi-refresh {
     margin-left: auto;
 }
 
 /* In-progress affordance shown while a chassis command is outstanding */
 .ipmi-control .ipmi-working {
+    margin-left: auto;
     display: inline-flex;
     align-items: center;
     gap: 0.4em;
@@ -134,6 +134,13 @@
     font-size: 0.9em;
 }
 
+.ipmi-control .ipmi-message-detail {
+    display: block;
+    font-weight: normal;
+    font-size: 0.9em;
+    color: #555;
+}
+
 .ipmi-control .ipmi-message-error {
     color: #b71c1c;
     font-weight: bold;
@@ -149,18 +156,4 @@
 .ipmi-control .ipmi-confirm-action {
     font-weight: bold;
     margin: 0.25em 0 0.5em 0;
-}
-
-.ipmi-control .ipmi-sel {
-    margin-top: 0.5em;
-}
-
-.ipmi-control .ipmi-sel pre {
-    max-height: 12em;
-    overflow: auto;
-    background: rgba(0, 0, 0, 0.05);
-    border: 1px solid rgba(0, 0, 0, 0.2);
-    padding: 0.5em;
-    font-size: 0.75em;
-    white-space: pre;
 }

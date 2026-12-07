@@ -158,7 +158,6 @@
         "SECTION_HEADER_INPUT_METHOD"    : "Input method",
         
         "SECTION_HEADER_IPMI"            : "Chassis Control",
-        "IPMI_SECTION_SEL"              : "System Event Log",
         "IPMI_POWER_ON"                : "Power On",
         "IPMI_POWER_OFF"               : "Power Off",
         "IPMI_POWER_UNKNOWN"           : "Power Unknown",
@@ -176,9 +175,14 @@
         "IPMI_ACTION_DIAGNOSTIC_INTERRUPT" : "Diagnostic Interrupt (NMI)",
         "IPMI_ACTION_IDENTIFY"         : "Identify Chassis",
         "IPMI_ACTION_SEND_BREAK"       : "Send Break",
-        "IPMI_ACTION_READ_SEL"         : "Read Event Log",
+        "IPMI_ACTION_DOWNLOAD_SEL"     : "Download Event Log",
         "IPMI_ACTION_CONFIRM"          : "Confirm",
         "IPMI_ACTION_CANCEL"           : "Cancel",
+        "IPMI_RESULT_BUSY"             : "Another chassis operation is in progress.",
+        "IPMI_RESULT_DENIED"           : "Not permitted.",
+        "IPMI_RESULT_ERROR"            : "The operation failed.",
+        "IPMI_RESULT_OK"               : "Done.",
+        "IPMI_RESULT_TIMEOUT"          : "No response from the server.",
         "IPMI_CONFIRM_PROMPT"          : "This action may disrupt the running system. Are you sure you want to proceed with:",
 
         "SECTION_HEADER_MOUSE_MODE"     : "Mouse emulation mode",
