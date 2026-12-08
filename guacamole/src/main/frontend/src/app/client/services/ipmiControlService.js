@@ -99,6 +99,7 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
     /**
      * Internal per-connection records, keyed by Guacamole.Client instance.
      * Each record holds the public state object, the pending requests, the
+     * action deferred until a boot device override is applied, the
      * request writer, and the partial status line received so far. Entries go
      * away with their Guacamole.Client.
      *
@@ -114,13 +115,15 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
     let nextId = 0;
 
     /**
-     * Recomputes the busy flag of the given record from its pending requests.
+     * Recomputes the busy flag of the given record from its pending requests
+     * and its deferred action.
      *
      * @param {Object} record
      *     The internal record to update.
      */
     const updateBusy = function updateBusy(record) {
-        record.state.busy = Object.keys(record.pending).length > 0;
+        record.state.busy = Object.keys(record.pending).length > 0
+                || record.deferred !== null;
     };
 
     /**
@@ -154,8 +157,9 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
      * one of this client's own pending requests concludes a request. A result
      * with id "-" (not tied to a request, e.g. a boot override set through
      * the connection parameters menu) is shown without touching the pending
-     * requests. A result for an id that is not pending (e.g. one that already
-     * timed out) is ignored.
+     * requests, and releases the deferred action, if any: the action is sent
+     * if the result is "ok", and dropped otherwise. A result for an id that
+     * is not pending (e.g. one that already timed out) is ignored.
      *
      * @param {Object} record
      *     The internal record to update.
@@ -177,6 +181,18 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
             status : match[2],
             text   : match[3] || ''
         };
+
+        const deferred = record.deferred;
+        if (id === '-' && deferred) {
+
+            $timeout.cancel(deferred.timer);
+            record.deferred = null;
+            updateBusy(record);
+
+            if (match[2] === 'ok')
+                service.send(deferred.managedClient, deferred.action);
+
+        }
 
     };
 
@@ -217,7 +233,8 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
             case 'power':
                 if (value === 'on' || value === 'off' || value === 'unknown') {
                     state.power = value;
-                    state.lastUpdated = new Date();
+                    if (value !== 'unknown')
+                        state.lastUpdated = new Date();
                 }
                 break;
 
@@ -302,9 +319,10 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
                     busy             : false,
                     lastUpdated      : null
                 },
-                pending : {},
-                writer  : null,
-                buffer  : ''
+                pending  : {},
+                deferred : null,
+                writer   : null,
+                buffer   : ''
             };
             records.set(guacClient, record);
 
@@ -329,7 +347,8 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
      * - result: null, or an object with "status" (ok, busy, denied, error or
      *   timeout) and "text" (the server's free text, possibly empty).
      * - busy: true while requests of this client await their results.
-     * - lastUpdated: when a power line last arrived, or null.
+     * - lastUpdated: when a power line other than "power unknown" last
+     *   arrived, or null.
      *
      * @param {ManagedClient} managedClient
      *     The IPMI ManagedClient whose chassis state is desired.
@@ -404,6 +423,46 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
         updateBusy(record);
 
         record.writer.sendText(id + ' ' + action + '\n');
+
+    };
+
+    /**
+     * Sends the given action once the next result not tied to a request
+     * arrives, which is how the server reports the outcome of a boot device
+     * override just set through the connection parameters. The server runs
+     * one chassis operation at a time, so an action sent while the override
+     * is still being applied would be refused as busy. The action is dropped
+     * if that result is not "ok" (the override it was meant to use did not
+     * take effect), or if no such result arrives within REQUEST_TIMEOUT. The
+     * client counts as busy meanwhile.
+     *
+     * @param {ManagedClient} managedClient
+     *     The IPMI ManagedClient to command.
+     *
+     * @param {String} action
+     *     The action to send (e.g. "power-cycle").
+     */
+    service.sendAfterBootChange = function sendAfterBootChange(managedClient, action) {
+
+        const record = getRecord(managedClient);
+        if (!record)
+            return;
+
+        if (record.deferred)
+            $timeout.cancel(record.deferred.timer);
+
+        record.deferred = {
+            managedClient : managedClient,
+            action        : action,
+            timer         : $timeout(function bootChangeTimedOut() {
+                record.deferred = null;
+                updateBusy(record);
+                record.state.result = { status : 'timeout', text : '' };
+            }, REQUEST_TIMEOUT)
+        };
+
+        record.state.result = null;
+        updateBusy(record);
 
     };
 
