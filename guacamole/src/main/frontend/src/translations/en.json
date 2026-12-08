@@ -636,9 +636,9 @@
         "SECTION_HEADER_CLIPBOARD": "Clipboard",
         "SECTION_HEADER_DISPLAY": "Display",
         "SECTION_HEADER_NETWORK": "Network",
-        "SECTION_HEADER_POWER": "Power & Boot",
+        "SECTION_HEADER_POWER": "Power and Boot",
         "SECTION_HEADER_RECORDING": "Screen Recording",
-        "SECTION_HEADER_SECURITY": "Security & Encryption",
+        "SECTION_HEADER_SECURITY": "Security and Encryption",
         "SECTION_HEADER_SERIAL_OVER_LAN": "Serial-over-LAN",
         "SECTION_HEADER_TYPESCRIPT": "Typescript (Text Session Recording)"
     },
