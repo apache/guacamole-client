@@ -106,6 +106,42 @@ angular.module('client').factory('ManagedClient', ['$rootScope', '$injector',
          */
         this.name = template.name;
 
+        /**
+         * Any blobs received on the stream before a handler was registered,
+         * in the order received.
+         *
+         * @type String[]
+         */
+        this.blobs = template.blobs || [];
+
+        /**
+         * Whether the stream ended before a handler was registered.
+         *
+         * @type Boolean
+         */
+        this.ended = !!template.ended;
+
+    };
+
+    /**
+     * Passes any blobs and end-of-stream received while the given stream was
+     * deferred to the handlers that are now set on the stream.
+     *
+     * @param {DeferredPipeStream} deferredStream
+     *     The deferred stream whose buffered data should be replayed.
+     */
+    var replayDeferredPipeStream = function replayDeferredPipeStream(deferredStream) {
+
+        var stream = deferredStream.stream;
+
+        deferredStream.blobs.forEach(function replayBlob(blob) {
+            if (stream.onblob)
+                stream.onblob(blob);
+        });
+
+        if (deferredStream.ended && stream.onend)
+            stream.onend();
+
     };
 
     /**
@@ -620,18 +656,27 @@ angular.module('client').factory('ManagedClient', ['$rootScope', '$injector',
         // that may already be set for the received name
         client.onpipe = (stream, mimetype, name) => {
 
-            // Defer the pipe stream
-            managedClient.deferredPipeStreams[name] = new DeferredPipeStream(
-                    { stream, mimetype, name });
-
             // Invoke the handler now, if set
             const handler = managedClient.deferredPipeStreamHandlers[name];
             if (handler) {
-
-                // Handle the stream, and clear from the deferred streams
                 handler(stream, mimetype, name);
-                delete managedClient.deferredPipeStreams[name];
+                return;
             }
+
+            // Otherwise defer the pipe stream, keeping any data that arrives
+            // before a handler is registered so that it is not lost
+            const deferredStream = new DeferredPipeStream(
+                    { stream, mimetype, name });
+
+            stream.onblob = function bufferBlob(data) {
+                deferredStream.blobs.push(data);
+            };
+
+            stream.onend = function bufferEnd() {
+                deferredStream.ended = true;
+            };
+
+            managedClient.deferredPipeStreams[name] = deferredStream;
         };
 
         // Test for argument mutability whenever an argument value is
@@ -1159,11 +1204,17 @@ angular.module('client').factory('ManagedClient', ['$rootScope', '$injector',
         // Invoke the handler now, if the pipestream has already been received
         if (managedClient.deferredPipeStreams[name]) {
 
-            // Invoke the handler with the deferred pipe stream
+            // Invoke the handler with the deferred pipe stream, clearing the
+            // buffering callbacks first so the handler can install its own
             var deferredStream = managedClient.deferredPipeStreams[name];
+            deferredStream.stream.onblob = null;
+            deferredStream.stream.onend = null;
             handler(deferredStream.stream,
                     deferredStream.mimetype,
                     deferredStream.name);
+
+            // Pass along anything received before the handler was registered
+            replayDeferredPipeStream(deferredStream);
 
             // Clean up the now-consumed pipe stream
             delete managedClient.deferredPipeStreams[name];
