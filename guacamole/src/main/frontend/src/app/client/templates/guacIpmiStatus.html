@@ -1,10 +1,9 @@
-<div class="ipmi-status-indicator" ng-show="state.supported"
-     title="{{('CLIENT.IPMI_POWER_' + ((state.power || 'unknown') | uppercase)) | translate}} &bull; {{('CLIENT.IPMI_HEALTH_' + (state.sol | uppercase)) | translate}}">
+<div class="ipmi-status-indicator" ng-show="state.supported">
     <span class="ipmi-power-badge" ng-if="state" ng-class="'ipmi-power-' + state.power">
-        {{('CLIENT.IPMI_POWER_' + ((state.power || 'unknown') | uppercase)) | translate}}
+        {{('CLIENT.TEXT_IPMI_POWER_' + ((state.power || 'unknown') | uppercase)) | translate}}
     </span>
     <span class="ipmi-health-badge" ng-if="state"
           ng-class="'ipmi-health-' + state.sol">
-        {{('CLIENT.IPMI_HEALTH_' + (state.sol | uppercase)) | translate}}
+        {{('CLIENT.TEXT_IPMI_SOL_' + (state.sol | uppercase)) | translate}}
     </span>
 </div>
