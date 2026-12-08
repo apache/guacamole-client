@@ -16,7 +16,7 @@
                     "options" : [ "", "raw", "rfc2217", "telnet" ]
                 },
                 {
-                    "name"    : "auto-reconnect",
+                    "name"    : "disable-auto-reconnect",
                     "type"    : "BOOLEAN",
                     "options" : [ "true" ]
                 }

@@ -776,7 +776,6 @@
 
     "PROTOCOL_SERIAL" : {
 
-        "FIELD_HEADER_AUTO_RECONNECT"              : "Reconnect automatically if the connection drops:",
         "FIELD_HEADER_BACKSPACE"                   : "Backspace key sends:",
         "FIELD_HEADER_BAUD_RATE"                   : "Baud rate:",
         "FIELD_HEADER_BIND_ADDRESS"                : "Listen address:",
@@ -787,6 +786,7 @@
         "FIELD_HEADER_CREATE_TYPESCRIPT_PATH"      : "Automatically create typescript path:",
         "FIELD_HEADER_DATA_BITS"                   : "Data bits:",
         "FIELD_HEADER_DEVICE"                      : "Serial device path:",
+        "FIELD_HEADER_DISABLE_AUTO_RECONNECT"      : "Disable automatic reconnection:",
         "FIELD_HEADER_DISABLE_COPY"                : "Disable copying from terminal:",
         "FIELD_HEADER_DISABLE_PASTE"               : "Disable pasting from client:",
         "FIELD_HEADER_FLOW_CONTROL"                : "Flow control:",
