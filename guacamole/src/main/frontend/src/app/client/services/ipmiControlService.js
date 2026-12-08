@@ -36,8 +36,9 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
         function ipmiControlService($rootScope, $injector) {
 
     // Required services
-    const $timeout      = $injector.get('$timeout');
-    const ManagedClient = $injector.get('ManagedClient');
+    const $timeout           = $injector.get('$timeout');
+    const ManagedClient      = $injector.get('ManagedClient');
+    const ManagedClientState = $injector.get('ManagedClientState');
 
     /**
      * The name of the inbound (client to server) request pipe, matching
@@ -114,14 +115,39 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
      */
     const STALE_INTERVALS = 3;
 
+    /**
+     * The shortest time, in milliseconds, without a successful read of the
+     * power state after which the power state is shown as unknown. guacd
+     * performs one chassis operation at a time, so a long operation such as
+     * a System Event Log read holds back its periodic reads meanwhile.
+     *
+     * @constant
+     * @type Number
+     */
+    const STALE_MIN_TIMEOUT = 120000;
+
+    /**
+     * The connection states after which the connection will never deliver
+     * another status line.
+     *
+     * @constant
+     * @type String[]
+     */
+    const ENDED_STATES = [
+        ManagedClientState.ConnectionState.DISCONNECTED,
+        ManagedClientState.ConnectionState.CLIENT_ERROR,
+        ManagedClientState.ConnectionState.TUNNEL_ERROR
+    ];
+
     const service = {};
 
     /**
      * Internal per-connection records, keyed by Guacamole.Client instance.
      * Each record holds the public state object, the pending requests, the
      * action deferred until a boot device override is applied, the
-     * request writer, the partial status line received so far, and the
-     * timer which marks the power state stale. Entries go
+     * request writer, the partial status line received so far, the timer
+     * which marks the power state stale, and whether the connection has
+     * ended. Entries go
      * away with their Guacamole.Client.
      *
      * @type WeakMap.<Guacamole.Client, Object>
@@ -172,9 +198,10 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
      * Restarts the staleness timer of the given record from the last
      * successful read of the power state (or from now, if there has been
      * none), clearing any staleness. The power state becomes stale once
-     * STALE_INTERVALS status intervals pass without another successful read.
-     * There is no timer if the server does not read the power state
-     * periodically (a status interval of 0, or none announced).
+     * STALE_INTERVALS status intervals, and at least STALE_MIN_TIMEOUT, pass
+     * without another successful read. There is no timer if the server does
+     * not read the power state periodically (a status interval of 0, or none
+     * announced), or once the connection has ended.
      *
      * @param {Object} record
      *     The internal record to update.
@@ -187,10 +214,12 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
         record.staleTimer = null;
         state.stale = false;
 
-        if (state.statusInterval) {
+        if (state.statusInterval && !record.ended) {
 
             const since = state.lastUpdated ? state.lastUpdated.getTime() : Date.now();
-            const remaining = since + STALE_INTERVALS * state.statusInterval * 1000 - Date.now();
+            const timeout = Math.max(STALE_INTERVALS * state.statusInterval * 1000,
+                    STALE_MIN_TIMEOUT);
+            const remaining = since + timeout - Date.now();
 
             record.staleTimer = $timeout(function powerStateStale() {
                 record.staleTimer = null;
@@ -429,11 +458,26 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
                 deferred   : null,
                 writer     : null,
                 buffer     : '',
-                staleTimer : null
+                staleTimer : null,
+                ended      : false
             };
             records.set(guacClient, record);
 
             registerStatusHandler(managedClient, record);
+
+            // Once the connection has ended, no read will ever refresh the
+            // power state, so the staleness timer has nothing left to do
+            const unwatch = $rootScope.$watch(function connectionState() {
+                return managedClient.clientState && managedClient.clientState.connectionState;
+            }, function connectionStateChanged(connectionState) {
+                if (!ENDED_STATES.includes(connectionState))
+                    return;
+
+                record.ended = true;
+                $timeout.cancel(record.staleTimer);
+                record.staleTimer = null;
+                unwatch();
+            });
 
         }
 
@@ -454,8 +498,9 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
      *   "power-cycle"), or null.
      * - statusInterval: the number of seconds between the server's periodic
      *   reads of the power state (0 if none), or null if not announced.
-     * - stale: true once STALE_INTERVALS status intervals have passed
-     *   without a successful read of the power state.
+     * - stale: true once STALE_INTERVALS status intervals (and at least
+     *   STALE_MIN_TIMEOUT) have passed without a successful read of the
+     *   power state.
      * - powerBadge: what the power badge shows: "on", "off", "unknown"
      *   (including a stale state) or "pending".
      * - powerLabel: the translation key of the power badge's label.
