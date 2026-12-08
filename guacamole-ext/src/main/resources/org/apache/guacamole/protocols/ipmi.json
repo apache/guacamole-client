@@ -12,6 +12,18 @@
                 {
                     "name"  : "timeout",
                     "type"  : "NUMERIC"
+                },
+                {
+                    "name"  : "workaround-flags",
+                    "type"  : "TEXT"
+                },
+                {
+                    "name"  : "chassis-timeout",
+                    "type"  : "NUMERIC"
+                },
+                {
+                    "name"  : "chassis-retransmission-timeout",
+                    "type"  : "NUMERIC"
                 }
             ]
         },
@@ -50,10 +62,6 @@
                     "name"    : "encryption-policy",
                     "type"    : "ENUM",
                     "options" : [ "", "required", "preferred", "none" ]
-                },
-                {
-                    "name"  : "workaround-flags",
-                    "type"  : "TEXT"
                 }
             ]
         },
@@ -68,48 +76,6 @@
                 {
                     "name"  : "keepalive-interval",
                     "type"  : "NUMERIC"
-                }
-            ]
-        },
-
-        {
-            "name"  : "power",
-            "fields" : [
-                {
-                    "name"    : "power-on-connect",
-                    "type"    : "ENUM",
-                    "options" : [ "", "on", "reset", "cycle" ]
-                },
-                {
-                    "name"    : "boot-device",
-                    "type"    : "ENUM",
-                    "options" : [ "", "pxe", "disk", "cdrom", "bios" ]
-                },
-                {
-                    "name"    : "boot-device-persistent",
-                    "type"    : "BOOLEAN",
-                    "options" : [ "true" ]
-                },
-                {
-                    "name"  : "chassis-timeout",
-                    "type"  : "NUMERIC"
-                },
-                {
-                    "name"  : "chassis-retransmission-timeout",
-                    "type"  : "NUMERIC"
-                },
-                {
-                    "name"  : "identify-interval",
-                    "type"  : "NUMERIC"
-                },
-                {
-                    "name"  : "sel-max-entries",
-                    "type"  : "NUMERIC"
-                },
-                {
-                    "name"    : "disable-power-control",
-                    "type"    : "BOOLEAN",
-                    "options" : [ "true" ]
                 }
             ]
         },
@@ -139,6 +105,40 @@
                     "name"    : "read-only",
                     "type"    : "BOOLEAN",
                     "options" : [ "true" ]
+                }
+            ]
+        },
+
+        {
+            "name"  : "power",
+            "fields" : [
+                {
+                    "name"    : "disable-power-control",
+                    "type"    : "BOOLEAN",
+                    "options" : [ "true" ]
+                },
+                {
+                    "name"    : "power-on-connect",
+                    "type"    : "ENUM",
+                    "options" : [ "", "on", "reset", "cycle" ]
+                },
+                {
+                    "name"    : "boot-device",
+                    "type"    : "ENUM",
+                    "options" : [ "", "pxe", "disk", "cdrom", "bios" ]
+                },
+                {
+                    "name"    : "boot-device-persistent",
+                    "type"    : "BOOLEAN",
+                    "options" : [ "true" ]
+                },
+                {
+                    "name"  : "identify-interval",
+                    "type"  : "NUMERIC"
+                },
+                {
+                    "name"  : "sel-max-entries",
+                    "type"  : "NUMERIC"
                 }
             ]
         },
