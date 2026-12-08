@@ -72,8 +72,32 @@ angular.module('client').factory('ManagedClient', ['$rootScope', '$injector',
     var SERIAL_CONTROL_PIPE_NAME = 'serial-control';
 
     /**
+     * The maximum number of blobs buffered for a deferred pipe stream before
+     * a handler is registered for it.
+     *
+     * @type Number
+     */
+    var DEFERRED_PIPE_MAX_BLOBS = 64;
+
+    /**
+     * The maximum total size, in characters of base64-encoded blob data,
+     * buffered for a deferred pipe stream before a handler is registered for
+     * it.
+     *
+     * @type Number
+     */
+    var DEFERRED_PIPE_MAX_LENGTH = 65536;
+
+    /**
      * A deferred pipe stream, that has yet to be consumed, as well as all
      * axuilary information needed to pull data from the stream.
+     *
+     * Blobs received before a handler is registered are buffered, up to
+     * DEFERRED_PIPE_MAX_BLOBS blobs or DEFERRED_PIPE_MAX_LENGTH characters of
+     * blob data, whichever is reached first. Once either limit would be
+     * exceeded, that blob and every later one received while the stream is
+     * still deferred are dropped. The blobs already buffered are kept, and
+     * are replayed with any end of stream when a handler is registered.
      *
      * @constructor
      * @param {DeferredPipeStream|Object} [template={}]
@@ -113,6 +137,22 @@ angular.module('client').factory('ManagedClient', ['$rootScope', '$injector',
          * @type String[]
          */
         this.blobs = template.blobs || [];
+
+        /**
+         * The total length of all blobs in the blobs array, in characters of
+         * base64-encoded data.
+         *
+         * @type Number
+         */
+        this.length = template.length || 0;
+
+        /**
+         * Whether a blob was dropped because a buffering limit was reached.
+         * Once set, no further blobs are buffered.
+         *
+         * @type Boolean
+         */
+        this.overflowed = !!template.overflowed;
 
         /**
          * Whether the stream ended before a handler was registered.
@@ -669,7 +709,20 @@ angular.module('client').factory('ManagedClient', ['$rootScope', '$injector',
                     { stream, mimetype, name });
 
             stream.onblob = function bufferBlob(data) {
+
+                if (deferredStream.overflowed)
+                    return;
+
+                // Drop this and all later blobs once a limit is reached
+                if (deferredStream.blobs.length >= DEFERRED_PIPE_MAX_BLOBS
+                        || deferredStream.length + data.length > DEFERRED_PIPE_MAX_LENGTH) {
+                    deferredStream.overflowed = true;
+                    return;
+                }
+
                 deferredStream.blobs.push(data);
+                deferredStream.length += data.length;
+
             };
 
             stream.onend = function bufferEnd() {
