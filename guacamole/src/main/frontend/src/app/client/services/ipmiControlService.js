@@ -75,6 +75,16 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
     const REQUEST_TIMEOUT = 30000;
 
     /**
+     * The number of milliseconds to wait for the result of a "read-sel"
+     * request. Reading a large System Event Log entry by entry can take far
+     * longer than any other action.
+     *
+     * @constant
+     * @type Number
+     */
+    const SEL_REQUEST_TIMEOUT = 120000;
+
+    /**
      * The pattern matching a "result" status line. The groups are the request
      * id ("-" if the result does not answer a request of this client), the
      * status (ok, busy, denied, or error), and the optional free text.
@@ -338,7 +348,8 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
     /**
      * Sends the given action to the given client over the control pipe as an
      * "<id> <action>" line, and tracks it as pending until its result
-     * arrives, the pipe is refused or fails, or REQUEST_TIMEOUT elapses.
+     * arrives, the pipe is refused or fails, or REQUEST_TIMEOUT (or
+     * SEL_REQUEST_TIMEOUT for "read-sel") elapses.
      *
      * @param {ManagedClient} managedClient
      *     The IPMI ManagedClient to command.
@@ -389,7 +400,7 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
             timer  : $timeout(function requestTimedOut() {
                 if (clearPending(record, id))
                     record.state.result = { status : 'timeout', text : '' };
-            }, REQUEST_TIMEOUT)
+            }, action === 'read-sel' ? SEL_REQUEST_TIMEOUT : REQUEST_TIMEOUT)
         };
 
         record.state.result = null;
