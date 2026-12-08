@@ -137,6 +137,10 @@
                     "type"  : "NUMERIC"
                 },
                 {
+                    "name"  : "status-interval",
+                    "type"  : "NUMERIC"
+                },
+                {
                     "name"  : "sel-max-entries",
                     "type"  : "NUMERIC"
                 }

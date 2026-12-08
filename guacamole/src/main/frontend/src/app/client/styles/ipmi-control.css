@@ -86,6 +86,8 @@
 .ipmi-control .ipmi-power-off         { background: #555; }
 .ipmi-status-indicator .ipmi-power-unknown,
 .ipmi-control .ipmi-power-unknown     { background: #666; }
+.ipmi-status-indicator .ipmi-power-pending,
+.ipmi-control .ipmi-power-pending     { background: #666; font-style: italic; }
 .ipmi-status-indicator .ipmi-health-connected,
 .ipmi-control .ipmi-health-connected  { background: #1565c0; }
 .ipmi-status-indicator .ipmi-health-connecting,

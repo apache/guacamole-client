@@ -94,13 +94,34 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
      */
     const RESULT_LINE = /^result (\S+) (ok|busy|denied|error)(?: (.*))?$/;
 
+    /**
+     * The power actions which may be named by a "power pending" status line.
+     *
+     * @constant
+     * @type String[]
+     */
+    const PENDING_ACTIONS = [
+        'power-on', 'power-off', 'power-cycle', 'hard-reset',
+        'soft-shutdown', 'diagnostic-interrupt'
+    ];
+
+    /**
+     * The number of status intervals without a successful read of the power
+     * state after which the power state is shown as unknown.
+     *
+     * @constant
+     * @type Number
+     */
+    const STALE_INTERVALS = 3;
+
     const service = {};
 
     /**
      * Internal per-connection records, keyed by Guacamole.Client instance.
      * Each record holds the public state object, the pending requests, the
      * action deferred until a boot device override is applied, the
-     * request writer, and the partial status line received so far. Entries go
+     * request writer, the partial status line received so far, and the
+     * timer which marks the power state stale. Entries go
      * away with their Guacamole.Client.
      *
      * @type WeakMap.<Guacamole.Client, Object>
@@ -124,6 +145,63 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
     const updateBusy = function updateBusy(record) {
         record.state.busy = Object.keys(record.pending).length > 0
                 || record.deferred !== null;
+    };
+
+    /**
+     * Recomputes the power badge of the given state: its kind (powerBadge)
+     * and the translation key of its label (powerLabel). A stale power state
+     * is shown as unknown, whatever it was.
+     *
+     * @param {Object} state
+     *     The public state object to update.
+     */
+    const updateBadge = function updateBadge(state) {
+
+        const badge = state.stale ? 'unknown' : state.power;
+        state.powerBadge = badge;
+
+        if (badge === 'pending')
+            state.powerLabel = 'CLIENT.TEXT_IPMI_POWER_PENDING_'
+                    + state.pendingAction.toUpperCase().replace(/-/g, '_');
+        else
+            state.powerLabel = 'CLIENT.TEXT_IPMI_POWER_' + badge.toUpperCase();
+
+    };
+
+    /**
+     * Restarts the staleness timer of the given record from the last
+     * successful read of the power state (or from now, if there has been
+     * none), clearing any staleness. The power state becomes stale once
+     * STALE_INTERVALS status intervals pass without another successful read.
+     * There is no timer if the server does not read the power state
+     * periodically (a status interval of 0, or none announced).
+     *
+     * @param {Object} record
+     *     The internal record to update.
+     */
+    const restartStaleTimer = function restartStaleTimer(record) {
+
+        const state = record.state;
+
+        $timeout.cancel(record.staleTimer);
+        record.staleTimer = null;
+        state.stale = false;
+
+        if (state.statusInterval) {
+
+            const since = state.lastUpdated ? state.lastUpdated.getTime() : Date.now();
+            const remaining = since + STALE_INTERVALS * state.statusInterval * 1000 - Date.now();
+
+            record.staleTimer = $timeout(function powerStateStale() {
+                record.staleTimer = null;
+                state.stale = true;
+                updateBadge(state);
+            }, Math.max(remaining, 0));
+
+        }
+
+        updateBadge(state);
+
     };
 
     /**
@@ -230,11 +308,34 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
                     state.access = value;
                 break;
 
+            // The power state comes from the server alone, and only actual
+            // reads ("checked") count as the time it was last checked
             case 'power':
                 if (value === 'on' || value === 'off' || value === 'unknown') {
                     state.power = value;
-                    if (value !== 'unknown')
-                        state.lastUpdated = new Date();
+                    state.pendingAction = null;
+                    updateBadge(state);
+                }
+                else if (value.startsWith('pending ')
+                        && PENDING_ACTIONS.includes(value.substring(8))) {
+                    state.power = 'pending';
+                    state.pendingAction = value.substring(8);
+                    updateBadge(state);
+                }
+                break;
+
+            // "checked <age>": the power state was read <age> seconds ago
+            case 'checked':
+                if (/^[0-9]+$/.test(value)) {
+                    state.lastUpdated = new Date(Date.now() - parseInt(value, 10) * 1000);
+                    restartStaleTimer(record);
+                }
+                break;
+
+            case 'status-interval':
+                if (/^[0-9]+$/.test(value)) {
+                    state.statusInterval = parseInt(value, 10);
+                    restartStaleTimer(record);
                 }
                 break;
 
@@ -313,16 +414,22 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
                     supported        : null,
                     access           : null,
                     power            : 'unknown',
+                    pendingAction    : null,
+                    powerBadge       : 'unknown',
+                    powerLabel       : 'CLIENT.TEXT_IPMI_POWER_UNKNOWN',
+                    statusInterval   : null,
+                    stale            : false,
                     sol              : 'disconnected',
                     identifyInterval : null,
                     result           : null,
                     busy             : false,
                     lastUpdated      : null
                 },
-                pending  : {},
-                deferred : null,
-                writer   : null,
-                buffer   : ''
+                pending    : {},
+                deferred   : null,
+                writer     : null,
+                buffer     : '',
+                staleTimer : null
             };
             records.set(guacClient, record);
 
@@ -341,14 +448,24 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
      * - supported: null until the first status line arrives, then true only
      *   if that line was "version 1".
      * - access: null, "control", "read-only" or "no-power".
-     * - power: "on", "off" or "unknown".
+     * - power: "on", "off", "unknown", or "pending" while the server follows
+     *   the effect of a power action.
+     * - pendingAction: the power action named by "power pending" (e.g.
+     *   "power-cycle"), or null.
+     * - statusInterval: the number of seconds between the server's periodic
+     *   reads of the power state (0 if none), or null if not announced.
+     * - stale: true once STALE_INTERVALS status intervals have passed
+     *   without a successful read of the power state.
+     * - powerBadge: what the power badge shows: "on", "off", "unknown"
+     *   (including a stale state) or "pending".
+     * - powerLabel: the translation key of the power badge's label.
      * - sol: "connected", "connecting" or "disconnected".
      * - identifyInterval: the identify duration in seconds, or null.
      * - result: null, or an object with "status" (ok, busy, denied, error or
      *   timeout) and "text" (the server's free text, possibly empty).
      * - busy: true while requests of this client await their results.
-     * - lastUpdated: when a power line other than "power unknown" last
-     *   arrived, or null.
+     * - lastUpdated: when the server last read the power state
+     *   successfully ("checked"), or null.
      *
      * @param {ManagedClient} managedClient
      *     The IPMI ManagedClient whose chassis state is desired.

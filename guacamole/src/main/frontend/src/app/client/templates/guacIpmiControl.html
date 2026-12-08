@@ -5,8 +5,8 @@
 
         <!-- Chassis status -->
         <div class="ipmi-status">
-            <span class="ipmi-power-badge" ng-class="'ipmi-power-' + state.power">
-                {{('CLIENT.TEXT_IPMI_POWER_' + ((state.power || 'unknown') | uppercase)) | translate}}
+            <span class="ipmi-power-badge" ng-class="'ipmi-power-' + state.powerBadge">
+                {{state.powerLabel | translate}}
             </span>
             <span class="ipmi-health-badge" ng-class="'ipmi-health-' + state.sol">
                 {{('CLIENT.TEXT_IPMI_SOL_' + (state.sol | uppercase)) | translate}}
