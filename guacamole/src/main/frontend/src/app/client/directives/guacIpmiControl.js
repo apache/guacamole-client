@@ -19,10 +19,11 @@
 
 /**
  * A directive which provides out-of-band chassis management (power control,
- * chassis identify, System Event Log download, serial break) for connections using the
- * IPMI protocol. Intended to live within the client menu. Console I/O flows
- * over the normal terminal; all chassis state and requests are mediated by
- * ipmiControlService over the "ipmi-control" and "ipmi-status" pipe streams.
+ * chassis identify, System Event Log download, serial break) for connections
+ * using the IPMI protocol. Intended to live within the client menu. Console
+ * I/O flows over the normal terminal; all chassis state and requests are
+ * mediated by ipmiControlService over the "ipmi-control" and "ipmi-status"
+ * pipe streams.
  */
 angular.module('client').directive('guacIpmiControl', [function guacIpmiControl() {
 
@@ -87,7 +88,7 @@ angular.module('client').directive('guacIpmiControl', [function guacIpmiControl(
         $scope.pendingKey = null;
 
         /**
-         * Requests a fresh, authoritative power/health state from the BMC.
+         * Requests a fresh, authoritative power state from the BMC.
          */
         $scope.refresh = function refresh() {
             ipmiControlService.send($scope.client, 'refresh-status');

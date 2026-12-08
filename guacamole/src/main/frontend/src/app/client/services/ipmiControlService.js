@@ -99,9 +99,8 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
     /**
      * Internal per-connection records, keyed by Guacamole.Client instance.
      * Each record holds the public state object, the pending requests, the
-     * request writer, the partial status line received so far, and the
-     * ManagedClient used to send the initial status refresh. Entries
-     * go away with their Guacamole.Client.
+     * request writer, and the partial status line received so far. Entries go
+     * away with their Guacamole.Client.
      *
      * @type WeakMap.<Guacamole.Client, Object>
      */
@@ -303,10 +302,9 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
                     busy             : false,
                     lastUpdated      : null
                 },
-                managedClient : managedClient,
-                pending       : {},
-                writer        : null,
-                buffer        : ''
+                pending : {},
+                writer  : null,
+                buffer  : ''
             };
             records.set(guacClient, record);
 
@@ -396,8 +394,7 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
         const id = 'c' + (nextId++).toString(36);
 
         record.pending[id] = {
-            action : action,
-            timer  : $timeout(function requestTimedOut() {
+            timer : $timeout(function requestTimedOut() {
                 if (clearPending(record, id))
                     record.state.result = { status : 'timeout', text : '' };
             }, action === 'read-sel' ? SEL_REQUEST_TIMEOUT : REQUEST_TIMEOUT)
