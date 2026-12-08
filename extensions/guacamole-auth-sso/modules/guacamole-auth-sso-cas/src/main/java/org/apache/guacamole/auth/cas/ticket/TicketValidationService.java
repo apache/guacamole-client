@@ -76,6 +76,12 @@ public class TicketValidationService {
     private ConfigurationService confService;
 
     /**
+     * The tickets that this Guacamole instance has successfully validated.
+     */
+    @Inject
+    private ValidatedTicketCache validatedTickets;
+
+    /**
      * Provider for AuthenticatedUser objects.
      */
     @Inject
@@ -184,17 +190,27 @@ public class TicketValidationService {
         try {
             URI confRedirectURI = confService.getRedirectURI();
             assertion = validator.validate(ticket, confRedirectURI.toString());
+            validatedTickets.add(ticket);
         }
 
-        // The CAS server rejected the ticket, for example an already consumed
-        // ticket that the web application resubmits from the URL after the
-        // session has expired. This is invalid credentials, not an internal
-        // error, which lets the caller send the user back to CAS for a fresh
-        // ticket.
+        // The CAS server rejected the ticket. If this instance validated the
+        // same ticket earlier, it is an already consumed ticket that the web
+        // application resubmits from the URL after the session has expired.
+        // This is invalid credentials, not an internal error, which lets the
+        // caller send the user back to CAS for a fresh ticket.
+        //
+        // A rejected ticket that was never validated here (for example a
+        // fresh ticket rejected because of a service URL mismatch, or by a
+        // CAS node that does not share the ticket registry) remains an
+        // internal error. Redirecting to CAS in that case would only produce
+        // another ticket that is rejected in the same way, in a loop.
         catch (TicketRejectedException e) {
-            throw new GuacamoleInvalidCredentialsException(
-                    "Ticket rejected by CAS: " + e.getMessage(), e,
-                    CredentialsInfo.EMPTY);
+            if (validatedTickets.contains(ticket))
+                throw new GuacamoleInvalidCredentialsException(
+                        "Previously validated ticket rejected by CAS: "
+                        + e.getMessage(), e, CredentialsInfo.EMPTY);
+
+            throw new GuacamoleException("Ticket validation failed.", e);
         }
 
         // Any other failure (CAS server unreachable, TLS or configuration
