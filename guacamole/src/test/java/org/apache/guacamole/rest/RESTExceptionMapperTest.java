@@ -111,6 +111,13 @@ public class RESTExceptionMapperTest {
      */
     private ApplicationHandler application;
 
+    /**
+     * Creates a new RecordingAuthenticationService and a new in-memory Jersey
+     * application, with only FailingResource and RESTExceptionMapper
+     * registered, the latter using that RecordingAuthenticationService. Each
+     * test therefore starts with no sessions destroyed and with a mapper that
+     * has not yet handled any request.
+     */
     @Before
     public void setUp() {
         authenticationService = new RecordingAuthenticationService();
