@@ -183,7 +183,9 @@ public class KsmSecretService implements VaultSecretService {
      * Adds contextual parameter tokens for the secrets in the given record to
      * the given map of existing tokens. The values of each token are
      * determined from secrets within the record. Depending on the record, this
-     * will be a subset of the username, password, private key, and passphrase.
+     * will be a subset of the username, password, private key, and passphrase,
+     * as well as the values of any custom fields (each available as a token
+     * named by the prefix, "CUSTOM_", and the normalized label of the field).
      *
      * @param tokens
      *     The map of parameter tokens that any new tokens should be added to.
@@ -250,6 +252,12 @@ public class KsmSecretService implements VaultSecretService {
         // Private key of server-related record
         Future<String> privateKey = recordService.getPrivateKey(record);
         tokens.put(prefix + "KEY", privateKey);
+
+        // Custom fields of server-related record, available without any
+        // explicit token mapping as <prefix>CUSTOM_<NORMALIZED LABEL>
+        for (Map.Entry<String, String> field : recordService.getCustomFieldValues(record).entrySet())
+            tokens.put(prefix + "CUSTOM_" + field.getKey(),
+                    CompletableFuture.completedFuture(field.getValue()));
 
     }
 
