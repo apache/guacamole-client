@@ -40,6 +40,11 @@
                     "type"  : "PASSWORD"
                 },
                 {
+                    "name"    : "allow-anonymous",
+                    "type"    : "BOOLEAN",
+                    "options" : [ "true" ]
+                },
+                {
                     "name"  : "k-g",
                     "type"  : "PASSWORD"
                 },
