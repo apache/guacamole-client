@@ -34,8 +34,14 @@ import com.keepersecurity.secretsManager.core.PamHostnames;
 import com.keepersecurity.secretsManager.core.Password;
 import com.keepersecurity.secretsManager.core.SecretsManager;
 import com.keepersecurity.secretsManager.core.Text;
+import com.keepersecurity.secretsManager.core.Url;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 import java.util.function.Function;
@@ -608,6 +614,123 @@ public class KsmRecordService {
      *     The passphrase for the private key associated with the given record,
      *     or null if there is no such passphrase associated with the record.
      */
+    /**
+     * Returns the single string value of the given custom field, if the field
+     * is of a type that holds a simple string secret (text, hidden, URL, or
+     * password fields). Fields of any other type, or fields that do not have
+     * exactly one non-empty value, have no usable value.
+     *
+     * @param field
+     *     The custom field to retrieve the value of.
+     *
+     * @return
+     *     The single non-empty string value of the field, or null if the
+     *     field is of an unsupported type or does not have exactly one
+     *     non-empty value.
+     */
+    private String getCustomFieldValue(KeeperRecordField field) {
+
+        if (field instanceof Text)
+            return getSingleStringValue(((Text) field).getValue());
+
+        if (field instanceof HiddenField)
+            return getSingleStringValue(((HiddenField) field).getValue());
+
+        if (field instanceof Url)
+            return getSingleStringValue(((Url) field).getValue());
+
+        if (field instanceof Password)
+            return getSingleStringValue(((Password) field).getValue());
+
+        return null;
+
+    }
+
+    /**
+     * Converts the label of a custom field into a form that can be used within
+     * the name of a parameter token, which may contain only letters, digits,
+     * and underscores. All runs of any other characters are replaced with a
+     * single underscore, leading and trailing underscores are removed, and
+     * the result is converted to upper case. For example, "Employee ID"
+     * becomes "EMPLOYEE_ID".
+     *
+     * @param label
+     *     The label of the custom field. This may be null.
+     *
+     * @return
+     *     The token-safe form of the label, or null if the label is null or
+     *     contains no letters or digits that can be represented in a token
+     *     name.
+     */
+    public static String normalizeCustomFieldLabel(String label) {
+
+        if (label == null)
+            return null;
+
+        String normalized = label.replaceAll("[^A-Za-z0-9]+", "_")
+                .replaceAll("^_+|_+$", "")
+                .toUpperCase(Locale.ROOT);
+
+        return normalized.isEmpty() ? null : normalized;
+
+    }
+
+    /**
+     * Returns the values of the custom fields of the given record, keyed by
+     * the normalized form of each field's label (see
+     * {@link #normalizeCustomFieldLabel(String)}). Only fields that hold a
+     * single string value (text, hidden, URL, and password fields) are
+     * included. Standard (non-custom) fields are not included, as they do not
+     * have labels.
+     *
+     * If multiple custom fields have labels with the same normalized form, none
+     * of those fields are included, as it would be ambiguous which field is
+     * being referenced.
+     *
+     * @param record
+     *     The record to retrieve the custom field values from.
+     *
+     * @return
+     *     A map of normalized custom field label to field value. The map will
+     *     be empty if the record has no usable custom fields.
+     */
+    public Map<String, String> getCustomFieldValues(KeeperRecord record) {
+
+        Map<String, String> values = new LinkedHashMap<>();
+
+        KeeperRecordData data = record.getData();
+        List<KeeperRecordField> custom = data.getCustom();
+        if (custom == null)
+            return values;
+
+        // Normalized labels that have been seen more than once
+        Set<String> seen = new HashSet<>();
+        Set<String> ambiguous = new HashSet<>();
+
+        for (KeeperRecordField field : custom) {
+
+            String label = normalizeCustomFieldLabel(field.getLabel());
+            if (label == null)
+                continue;
+
+            // Note any label that is used by more than one field, whether or
+            // not those fields have usable values
+            if (!seen.add(label)) {
+                ambiguous.add(label);
+                continue;
+            }
+
+            String value = getCustomFieldValue(field);
+            if (value != null)
+                values.put(label, value);
+
+        }
+
+        values.keySet().removeAll(ambiguous);
+        return values;
+
+    }
+
     public String getPassphrase(KeeperRecord record) {
 
         KeeperRecordData data = record.getData();
