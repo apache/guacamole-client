@@ -197,7 +197,8 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
     /**
      * Restarts the staleness timer of the given record from the last
      * successful read of the power state (or from now, if there has been
-     * none), clearing any staleness. The power state becomes stale once
+     * none), clearing any staleness unless the connection has ended, after
+     * which the power state stays unknown. The power state becomes stale once
      * STALE_INTERVALS status intervals, and at least STALE_MIN_TIMEOUT, pass
      * without another successful read. There is no timer if the server does
      * not read the power state periodically (a status interval of 0, or none
@@ -212,7 +213,7 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
 
         $timeout.cancel(record.staleTimer);
         record.staleTimer = null;
-        state.stale = false;
+        state.stale = record.ended;
 
         if (state.statusInterval && !record.ended) {
 
@@ -466,7 +467,8 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
             registerStatusHandler(managedClient, record);
 
             // Once the connection has ended, no read will ever refresh the
-            // power state, so the staleness timer has nothing left to do
+            // power state, so it is shown as unknown from then on, and no
+            // result will arrive for a request still awaiting one
             const unwatch = $rootScope.$watch(function connectionState() {
                 return managedClient.clientState && managedClient.clientState.connectionState;
             }, function connectionStateChanged(connectionState) {
@@ -476,6 +478,21 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
                 record.ended = true;
                 $timeout.cancel(record.staleTimer);
                 record.staleTimer = null;
+                record.state.stale = true;
+                record.state.pendingAction = null;
+                if (record.state.power === 'pending')
+                    record.state.power = 'unknown';
+                updateBadge(record.state);
+
+                Object.keys(record.pending).forEach(function dropRequest(id) {
+                    clearPending(record, id);
+                });
+                if (record.deferred) {
+                    $timeout.cancel(record.deferred.timer);
+                    record.deferred = null;
+                }
+                updateBusy(record);
+
                 unwatch();
             });
 
@@ -500,7 +517,7 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
      *   reads of the power state (0 if none), or null if not announced.
      * - stale: true once STALE_INTERVALS status intervals (and at least
      *   STALE_MIN_TIMEOUT) have passed without a successful read of the
-     *   power state.
+     *   power state, or once the connection has ended.
      * - powerBadge: what the power badge shows: "on", "off", "unknown"
      *   (including a stale state) or "pending".
      * - powerLabel: the translation key of the power badge's label.
