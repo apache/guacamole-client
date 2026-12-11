@@ -1,0 +1,215 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+/*
+ * The menu spaces the direct children of a section's content 1em apart; the
+ * empty live region below must not add a second gap
+ */
+#guac-menu .ipmi-control .ipmi-live:empty {
+    margin-top: 0;
+}
+
+.ipmi-control .ipmi-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5em;
+}
+
+/*
+ * Always-visible chassis status in the corner of a single client, clear of
+ * the terminal scrollbar, and below the user count of a shared connection
+ */
+.ipmi-status-overlay {
+    position: absolute;
+    top: 0.5em;
+    right: 1.5em;
+    z-index: 1;
+}
+
+.tiled-client-grid .joined .ipmi-status-overlay {
+    top: 2.5em;
+}
+
+.ipmi-status-indicator {
+    display: flex;
+    gap: 0.3em;
+    align-items: center;
+}
+
+/* Chassis status within the header of a tile, when several are shown */
+.tiled-client-grid .client-tile .client-tile-header .ipmi-status-indicator {
+    flex: none;
+    padding: 0 0.5em;
+}
+
+.ipmi-status-indicator .ipmi-power-badge,
+.ipmi-status-indicator .ipmi-health-badge,
+.ipmi-control .ipmi-power-badge,
+.ipmi-control .ipmi-health-badge {
+    display: inline-block;
+    padding: 0.15em 0.6em;
+    border-radius: 0.75em;
+    font-size: 0.85em;
+    font-weight: bold;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: white;
+    background: #666;
+}
+
+.ipmi-status-overlay .ipmi-power-badge,
+.ipmi-status-overlay .ipmi-health-badge {
+    font-size: 0.8em;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.ipmi-status-indicator .ipmi-power-on,
+.ipmi-control .ipmi-power-on          { background: #2e7d32; }
+.ipmi-status-indicator .ipmi-power-off,
+.ipmi-control .ipmi-power-off         { background: #555; }
+.ipmi-status-indicator .ipmi-power-unknown,
+.ipmi-control .ipmi-power-unknown     { background: #666; }
+.ipmi-status-indicator .ipmi-power-pending,
+.ipmi-control .ipmi-power-pending     { background: #666; font-style: italic; }
+.ipmi-status-indicator .ipmi-health-connected,
+.ipmi-control .ipmi-health-connected  { background: #1565c0; }
+.ipmi-status-indicator .ipmi-health-connecting,
+.ipmi-control .ipmi-health-connecting { background: #b45309; }
+.ipmi-status-indicator .ipmi-health-disconnected,
+.ipmi-control .ipmi-health-disconnected { background: #b71c1c; }
+
+.ipmi-control .ipmi-refresh {
+    margin: 0 0 0 auto;
+}
+
+/* In-progress affordance shown while a chassis command is outstanding */
+.ipmi-control .ipmi-working {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    font-size: 0.85em;
+    color: #555;
+}
+
+.ipmi-control .ipmi-spinner {
+    width: 0.9em;
+    height: 0.9em;
+    border: 2px solid rgba(0, 0, 0, 0.25);
+    border-top-color: #555;
+    border-radius: 50%;
+    animation: ipmi-spin 0.7s linear infinite;
+}
+
+@keyframes ipmi-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ipmi-control .ipmi-spinner {
+        animation: none;
+    }
+}
+
+.ipmi-control .ipmi-last-checked {
+    font-size: 0.75em;
+    color: #595959;
+}
+
+/* Power actions and utilities, each under a small heading */
+.ipmi-control .ipmi-groups h4:first-child {
+    margin-top: 0;
+}
+
+.ipmi-control .ipmi-groups h4 {
+    margin: 0.75em 0 0.35em 0;
+    padding-top: 0.5em;
+    border-top: 1px solid rgba(0, 0, 0, 0.15);
+    font-size: 0.8em;
+    text-transform: uppercase;
+    color: #555;
+}
+
+.ipmi-control .ipmi-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5em;
+}
+
+/* A lone last button, such as the event log download, spans both columns */
+.ipmi-control .ipmi-actions button:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+}
+
+.ipmi-control .ipmi-actions button,
+.ipmi-control .ipmi-confirm button {
+    margin: 0;
+    min-width: 0;
+}
+
+.ipmi-control .ipmi-message {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5em;
+    padding: 0.25em 0 0.25em 0.5em;
+    border-left: 3px solid #2e7d32;
+    font-size: 0.9em;
+}
+
+.ipmi-control .ipmi-message-text {
+    flex: 1;
+}
+
+.ipmi-control .ipmi-message-error {
+    border-left-color: #b71c1c;
+    color: #b71c1c;
+    font-weight: bold;
+}
+
+/* A plain "x" rather than a full button */
+.ipmi-control button.ipmi-dismiss,
+.ipmi-control button.ipmi-dismiss:hover,
+.ipmi-control button.ipmi-dismiss:active {
+    margin: 0;
+    padding: 0 0.25em;
+    min-width: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+    text-shadow: none;
+    color: #555;
+    line-height: 1;
+    font-size: 1.2em;
+}
+
+.ipmi-control .ipmi-confirm {
+    border: 1px solid #b71c1c;
+    border-radius: 0.25em;
+    background: #FDD;
+    padding: 0.5em;
+}
+
+.ipmi-control .ipmi-confirm p {
+    margin: 0 0 0.5em 0;
+}
+
+.ipmi-control .ipmi-confirm button + button {
+    margin-left: 0.5em;
+}

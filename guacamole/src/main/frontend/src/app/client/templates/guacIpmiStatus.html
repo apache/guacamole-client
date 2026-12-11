@@ -1,0 +1,9 @@
+<div class="ipmi-status-indicator" ng-show="state.supported">
+    <span class="ipmi-power-badge" ng-if="state" ng-class="'ipmi-power-' + state.powerBadge">
+        {{state.powerLabel | translate}}
+    </span>
+    <span class="ipmi-health-badge" ng-if="state"
+          ng-class="'ipmi-health-' + state.sol">
+        {{('CLIENT.TEXT_IPMI_SOL_' + (state.sol | uppercase)) | translate}}
+    </span>
+</div>
