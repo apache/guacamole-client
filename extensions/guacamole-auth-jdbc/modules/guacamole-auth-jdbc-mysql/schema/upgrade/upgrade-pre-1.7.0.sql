@@ -22,3 +22,17 @@
 --
 
 ALTER TABLE guacamole_connection_parameter MODIFY COLUMN parameter_value VARCHAR(8192) NOT NULL;
+
+--
+-- Add new system-level permission
+--
+
+ALTER TABLE `guacamole_system_permission`
+    MODIFY `permission` enum('CREATE_CONNECTION',
+                             'CREATE_CONNECTION_GROUP',
+                             'CREATE_SHARING_PROFILE',
+                             'CREATE_USER',
+                             'CREATE_USER_GROUP',
+                             'AUDIT',
+                             'VIEW_ACTIVE_CONNECTION_USERS',
+                             'ADMINISTER') NOT NULL;
