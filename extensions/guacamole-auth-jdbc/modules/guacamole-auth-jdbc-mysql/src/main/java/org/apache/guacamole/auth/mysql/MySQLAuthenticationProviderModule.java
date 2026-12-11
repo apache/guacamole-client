@@ -28,6 +28,7 @@ import java.util.TimeZone;
 import org.apache.guacamole.GuacamoleException;
 import org.apache.guacamole.auth.mysql.conf.MySQLDriver;
 import org.apache.guacamole.auth.mysql.conf.MySQLEnvironment;
+import org.apache.guacamole.auth.mysql.conf.MySQLGuacamoleProperties;
 import org.apache.guacamole.auth.mysql.conf.MySQLSSLMode;
 import org.apache.guacamole.properties.CaseSensitivity;
 import org.mybatis.guice.datasource.helper.JdbcHelper;
@@ -86,9 +87,19 @@ public class MySQLAuthenticationProviderModule implements Module {
 
         // Override MyBatis connection pool defaults only where configured
         Integer poolMaxActive = environment.getMySQLPoolMaxActive();
-        if (poolMaxActive != null)
-            myBatisProperties.setProperty("mybatis.pooled.maximumActiveConnections",
-                    poolMaxActive.toString());
+        if (poolMaxActive != null) {
+
+            // A pool without any active connections cannot serve queries
+            if (poolMaxActive < 1)
+                LOGGER.warn("Ignoring \"{}\" value of {}, as it must be at "
+                        + "least 1. The default will be used instead.",
+                        MySQLGuacamoleProperties.MYSQL_POOL_MAX_ACTIVE.getName(), poolMaxActive);
+
+            else
+                myBatisProperties.setProperty("mybatis.pooled.maximumActiveConnections",
+                        poolMaxActive.toString());
+
+        }
 
         Integer poolMaxIdle = environment.getMySQLPoolMaxIdle();
         if (poolMaxIdle != null)

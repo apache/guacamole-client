@@ -920,9 +920,12 @@ Guacamole.Display = function() {
 
             var decodedFrame = null;
 
-            // Draw image once loaded
+            // Draw image once loaded, releasing the decoded frame and the
+            // decoder afterward (neither is released automatically)
             var task = scheduleTask(function drawImageBitmap() {
                 layer.drawImage(x, y, decodedFrame);
+                decodedFrame.close();
+                imageDecoder.close();
             }, true);
 
             imageDecoder.decode({ completeFramesOnly: true }).then(function bitmapLoaded(result) {
