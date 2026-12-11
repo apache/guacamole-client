@@ -87,13 +87,24 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
 
     /**
      * The pattern matching a "result" status line. The groups are the request
-     * id ("-" if the result does not answer a request of this client), the
-     * status (ok, busy, denied, or error), and the optional free text.
+     * id ("boot" for the outcome of a boot device override, "-" for any other
+     * result which does not answer a request of this client), the status (ok,
+     * busy, denied, or error), and the optional free text.
      *
      * @constant
      * @type RegExp
      */
     const RESULT_LINE = /^result (\S+) (ok|busy|denied|error)(?: (.*))?$/;
+
+    /**
+     * The id of every "result" line reporting the outcome of a boot device
+     * override set through the connection parameters. The server never
+     * accepts it as a request id.
+     *
+     * @constant
+     * @type String
+     */
+    const BOOT_RESULT_ID = 'boot';
 
     /**
      * The power actions which may be named by a "power pending" status line.
@@ -263,11 +274,12 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
     /**
      * Applies a "result" status line to the given record. Only a result for
      * one of this client's own pending requests concludes a request. A result
-     * with id "-" (not tied to a request, e.g. a boot override set through
-     * the connection parameters menu) is shown without touching the pending
-     * requests, and releases the deferred action, if any: the action is sent
-     * if the result is "ok", and dropped otherwise. A result for an id that
-     * is not pending (e.g. one that already timed out) is ignored.
+     * with id "boot" (a boot override set through the connection parameters
+     * menu) or "-" (any other result not tied to a request) is shown without
+     * touching the pending requests. Only a "boot" result releases the
+     * deferred action, if any: the action is sent if the result is "ok", and
+     * dropped otherwise. A result for an id that is not pending (e.g. one
+     * that already timed out) is ignored.
      *
      * @param {Object} record
      *     The internal record to update.
@@ -282,7 +294,7 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
             return;
 
         const id = match[1];
-        if (id !== '-' && !clearPending(record, id))
+        if (id !== '-' && id !== BOOT_RESULT_ID && !clearPending(record, id))
             return;
 
         record.state.result = {
@@ -291,7 +303,7 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
         };
 
         const deferred = record.deferred;
-        if (id === '-' && deferred) {
+        if (id === BOOT_RESULT_ID && deferred) {
 
             $timeout.cancel(deferred.timer);
             record.deferred = null;
@@ -606,9 +618,9 @@ angular.module('client').factory('ipmiControlService', ['$rootScope', '$injector
     };
 
     /**
-     * Sends the given action once the next result not tied to a request
-     * arrives, which is how the server reports the outcome of a boot device
-     * override just set through the connection parameters. The server runs
+     * Sends the given action once the next "boot" result arrives, which is
+     * how the server reports the outcome of a boot device override just set
+     * through the connection parameters. The server runs
      * one chassis operation at a time, so an action sent while the override
      * is still being applied would be refused as busy. The action is dropped
      * if that result is not "ok" (the override it was meant to use did not
