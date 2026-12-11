@@ -44,6 +44,8 @@ angular.module('index').controller('indexController', ['$scope', '$injector',
     const $location              = $injector.get('$location');
     const $route                 = $injector.get('$route');
     const $window                = $injector.get('$window');
+    const $translate             = $injector.get('$translate');
+    const cacheService           = $injector.get('cacheService');
     const authenticationService  = $injector.get('authenticationService');
     const clipboardService       = $injector.get('clipboardService');
     const guacNotification       = $injector.get('guacNotification');
@@ -333,13 +335,7 @@ angular.module('index').controller('indexController', ['$scope', '$injector',
     $scope.reAuthenticate = function reAuthenticate() {
 
         $scope.reAuthenticating = true;
-
-        // Clear out URL state to conveniently bring user back to home screen
-        // upon relogin
-        if ($location.path() !== '/')
-            $location.url('/');
-        else
-            $route.reload();
+        $route.reload();
 
     };
 
@@ -386,6 +382,36 @@ angular.module('index').controller('indexController', ['$scope', '$injector',
     $scope.$on('guacFatalPageError', function fatalPageError(error) {
         setApplicationState(ApplicationState.FATAL_ERROR);
         $scope.fatalError = error;
+    });
+
+    // Retry route upon success (entered values will be cleared only
+    // after route change has succeeded as this can take time)
+    // and refresh the translation
+    $scope.$on('guacLogin', function loginSuccessful() {
+
+        // Wait until the current route has finished resolving. On an IdP return,
+        // a route resolver may still redirect (for example, to the user's home).
+        var stopListening = $scope.$on('$routeChangeSuccess', function restoreRoute() {
+            stopListening();
+
+            try {
+                var stored = JSON.parse($window.sessionStorage.getItem('guacOriginalUri'));
+                if (stored && stored.route && stored.route.startsWith('#/')) {
+                    // Ensure removal of query string and secondary fragments
+                    var targetRoute = stored.route.substring(1).split('?')[0].split('#')[0];
+                    $window.sessionStorage.removeItem('guacOriginalUri');
+
+                    // Redirect the user to the saved route
+                    $location.path(targetRoute);
+                }
+            } catch (e) {
+                // Silently fail on JSON error or QuotaExceeded
+            }
+        });
+
+        cacheService.languages.removeAll();
+        $route.reload();
+        $translate.refresh();
     });
 
     // Replace the overall user interface with an informational message if the
