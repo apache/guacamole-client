@@ -56,6 +56,8 @@ angular.module('client').directive('guacClient', [function guacClient() {
         // Required services
         const $rootScope = $injector.get('$rootScope');
         const $window = $injector.get('$window');
+        const clipboardService = $injector.get('clipboardService');
+        const preferenceService = $injector.get('preferenceService');
             
         /**
          * Whether the local, hardware mouse cursor is in use.
@@ -138,6 +140,51 @@ angular.module('client').directive('guacClient', [function guacClient() {
          * @type boolean
          */
         let clipboardSyncInProgress = false;
+
+        /**
+         * The maximum amount of time that key events may be delayed while
+         * waiting for clipboard synchronization or for clipboard data to be
+         * sent, in milliseconds, measured from the start of that
+         * synchronization or send.
+         *
+         * @constant
+         * @type Number
+         */
+        const KEY_SYNC_TIMEOUT = 2000;
+
+        /**
+         * The time that the current or most recent clipboard synchronization
+         * began, in milliseconds since the epoch, or 0 if no synchronization
+         * has yet occurred.
+         *
+         * @type Number
+         */
+        let syncStartedAt = 0;
+
+        /**
+         * A Promise which resolves once all key events currently delayed (and
+         * any mouse events queued behind them) have been sent, or null if no
+         * key events are currently delayed. This Promise is never rejected.
+         *
+         * @type Promise
+         */
+        let keyQueue = null;
+
+        /**
+         * The keysym of the "V" key currently held as part of a paste
+         * shortcut (Ctrl+V or Cmd+V), or null if no such key is held.
+         *
+         * @type number
+         */
+        let pasteKeyDown = null;
+
+        /**
+         * Whether a paste event is expected as a result of the most recent
+         * press of a paste shortcut, and has not yet been received.
+         *
+         * @type boolean
+         */
+        let pasteExpected = false;
 
         /**
          * Updates the scale of the attached Guacamole.Client based on current window
@@ -255,7 +302,7 @@ angular.module('client').directive('guacClient', [function guacClient() {
             // Wait for any in-progress clipboard synchronization to complete.
             // This avoids the pasting of outdated clipboard content when guacamole
             // window regains focus.
-            waitForClipboardSync().then(() => {
+            const sendMouseState = () => {
 
                 // Send mouse state, show cursor if necessary
                 display.showCursor(!localCursor);
@@ -264,7 +311,20 @@ angular.module('client').directive('guacClient', [function guacClient() {
                 // Broadcast the mouse event
                 $rootScope.$broadcast(getMouseEventName(event), event, client);
 
-            });
+            };
+
+            // If key events are currently delayed, queue the mouse event
+            // behind them so that input is never reordered (a Shift+click or
+            // Ctrl+click must not arrive before the Shift or Ctrl press). The
+            // keys ahead have already waited for clipboard synchronization,
+            // subject to the same maximum delay that is applied here.
+            if (keyQueue)
+                enqueueInput(keyQueue.then(() => clipboardSyncInProgress
+                        ? raceDeadline(waitForClipboardSync(), getKeyDeadline()) : null),
+                    sendMouseState);
+
+            else
+                waitForClipboardSync().then(sendMouseState);
 
         };
 
@@ -292,6 +352,151 @@ angular.module('client').directive('guacClient', [function guacClient() {
                 checkClipboardSync();
             });
         }
+
+        /**
+         * Returns the time after which key events must no longer be delayed
+         * for the current clipboard synchronization or send, in milliseconds
+         * since the epoch.
+         *
+         * @returns {Number}
+         *     The time after which key events must no longer be delayed.
+         */
+        const getKeyDeadline = function getKeyDeadline() {
+            const sendStarted = $scope.client ? $scope.client.lastClipboardSendStarted : 0;
+            return Math.max(syncStartedAt, sendStarted) + KEY_SYNC_TIMEOUT;
+        };
+
+        /**
+         * Returns a promise which resolves once the given promise settles or
+         * the given time is reached, whichever comes first. The returned
+         * promise is never rejected, and no timer remains once it resolves.
+         *
+         * @param {Promise} promise
+         *     The promise to wait for.
+         *
+         * @param {number} deadline
+         *     The time after which waiting must stop, in milliseconds since
+         *     the epoch.
+         *
+         * @returns {Promise}
+         *     A promise which resolves once the given promise settles or the
+         *     deadline is reached.
+         */
+        const raceDeadline = function raceDeadline(promise, deadline) {
+
+            let timeout;
+            const deadlineReached = new Promise((resolve) => {
+                timeout = setTimeout(resolve, Math.max(0, deadline - Date.now()));
+            });
+
+            const done = () => clearTimeout(timeout);
+            return Promise.race([ promise, deadlineReached ]).then(done, done);
+
+        };
+
+        /**
+         * Returns whether clipboard data is currently being sent over the
+         * attached client, and that send began less than KEY_SYNC_TIMEOUT
+         * milliseconds ago.
+         *
+         * @returns {boolean}
+         *     true if clipboard data is currently being sent and key events
+         *     may still be delayed for that send, false otherwise.
+         */
+        const isSendUnsettled = function isSendUnsettled() {
+
+            const managedClient = $scope.client;
+            if (!managedClient || !managedClient.lastClipboardSend || managedClient.lastClipboardSendSettled)
+                return false;
+
+            // Stop waiting for any send that has exceeded the maximum allowed
+            // delay
+            return Date.now() < managedClient.lastClipboardSendStarted + KEY_SYNC_TIMEOUT;
+
+        };
+
+        /**
+         * Returns whether key events must currently be delayed due to
+         * in-progress clipboard synchronization or an in-progress clipboard
+         * send, taking into account the maximum allowed delay.
+         *
+         * @returns {boolean}
+         *     true if key events must currently be delayed, false otherwise.
+         */
+        const keyPending = function keyPending() {
+            return (clipboardSyncInProgress || isSendUnsettled())
+                && Date.now() < getKeyDeadline();
+        };
+
+        /**
+         * Returns a promise which resolves once any in-progress clipboard
+         * synchronization has completed and any clipboard data sent as a
+         * result has been fully sent, or once the maximum allowed delay for
+         * key events has elapsed, whichever comes first.
+         *
+         * @returns {Promise}
+         *     A promise which resolves once key events may be sent. This
+         *     promise is never rejected.
+         */
+        const waitForKeySync = function waitForKeySync() {
+
+            const synced = clipboardSyncInProgress
+                ? raceDeadline(waitForClipboardSync(), getKeyDeadline())
+                : Promise.resolve();
+
+            return synced.then(() => isSendUnsettled()
+                ? raceDeadline($scope.client.lastClipboardSend, getKeyDeadline())
+                : null);
+
+        };
+
+        /**
+         * Appends the given input event to the queue of delayed input events,
+         * sending that event once the given promise settles. The queue never
+         * enters a rejected state, even if sending fails.
+         *
+         * @param {Promise} ready
+         *     A promise which settles once the input event may be sent.
+         *
+         * @param {Function} send
+         *     A function which sends the input event.
+         */
+        const enqueueInput = function enqueueInput(ready, send) {
+
+            const queued = keyQueue = ready.then(send)['catch'](angular.noop);
+
+            queued.then(() => {
+                if (keyQueue === queued)
+                    keyQueue = null;
+            });
+
+        };
+
+        /**
+         * Sends the given key event over the attached client, first waiting
+         * for any in-progress clipboard synchronization or send to complete.
+         * Key events are always sent in order. If no wait is necessary, the
+         * key event is sent immediately.
+         *
+         * @param {number} pressed
+         *     1 if the key is pressed, 0 if the key is released.
+         *
+         * @param {number} keysym
+         *     The keysym of the key.
+         */
+        const sendKey = function sendKey(pressed, keysym) {
+
+            if (!keyQueue && !keyPending()) {
+                client.sendKeyEvent(pressed, keysym);
+                return;
+            }
+
+            enqueueInput(keyQueue || waitForKeySync(), () => {
+                if (client)
+                    client.sendKeyEvent(pressed, keysym);
+            });
+
+        };
 
         /**
          * Handles a mouse event originating from one of Guacamole's mouse
@@ -624,18 +829,88 @@ angular.module('client').directive('guacClient', [function guacClient() {
             ManagedClient.setClipboard($scope.client, data);
         });
 
+        /**
+         * Returns whether the given key, pressed with the modifiers currently
+         * held, is a paste shortcut (Ctrl+V, Ctrl+Shift+V, or Cmd+V). AltGr+V,
+         * which may be reported as Ctrl+Alt+V, is not a paste shortcut.
+         *
+         * @param {number} keysym
+         *     The keysym of the pressed key.
+         *
+         * @param {Guacamole.Keyboard} keyboard
+         *     The keyboard that received the key press.
+         *
+         * @returns {boolean}
+         *     true if the given key press is a paste shortcut, false
+         *     otherwise.
+         */
+        const isPasteShortcut = function isPasteShortcut(keysym, keyboard) {
+            const modifiers = keyboard.modifiers;
+            return (keysym === 0x76 || keysym === 0x56)
+                && ((modifiers.ctrl && !modifiers.alt) || modifiers.command);
+        };
+
+        /**
+         * Returns a promise which resolves once the paste resulting from the
+         * most recent paste shortcut has been handled and any clipboard data
+         * sent as a result has been fully sent, or once the maximum allowed
+         * delay for key events has elapsed since that shortcut was pressed,
+         * whichever comes first. Further paste events are ignored once the
+         * returned promise resolves.
+         *
+         * @param {number} pressedAt
+         *     The time that the paste shortcut was pressed, in milliseconds
+         *     since the epoch.
+         *
+         * @returns {Promise}
+         *     A promise which resolves once the paste has settled. This
+         *     promise is never rejected.
+         */
+        const settle = function settle(pressedAt) {
+
+            const pasted = new Promise((resolve) => setTimeout(resolve, 0))
+                .then(() => clipboardService.getPendingPaste())
+                .then(() => isSendUnsettled() ? $scope.client.lastClipboardSend : null);
+
+            return raceDeadline(pasted, pressedAt + KEY_SYNC_TIMEOUT).then(() => {
+                pasteExpected = false;
+            });
+
+        };
+
         // Translate local keydown events to remote keydown events if keyboard is enabled
         $scope.$on('guacKeydown', function keydownListener(event, keysym, keyboard) {
             if ($scope.client.clientProperties.focused) {
-                client.sendKeyEvent(1, keysym);
+
+                // Allow the browser to perform its paste action for the first
+                // press of a paste shortcut, delaying the key press until
+                // any clipboard synchronization has completed and any pasted
+                // image has been sent
+                if (pasteKeyDown === null && keyboard && isPasteShortcut(keysym, keyboard)) {
+                    const pressedAt = Date.now();
+                    pasteKeyDown = keysym;
+                    pasteExpected = true;
+                    keyQueue = (keyQueue || waitForKeySync()).then(() => settle(pressedAt));
+                    sendKey(1, keysym);
+                    return;
+                }
+
+                sendKey(1, keysym);
                 event.preventDefault();
             }
         });
         
         // Translate local keyup events to remote keyup events if keyboard is enabled
         $scope.$on('guacKeyup', function keyupListener(event, keysym, keyboard) {
+
+            // The paste shortcut is no longer held once its "V" key is truly
+            // released (automatic key repeat releases keys without updating
+            // the pressed state)
+            if (keysym === pasteKeyDown && !(keyboard && keyboard.pressed[keysym]))
+                pasteKeyDown = null;
+
             if ($scope.client.clientProperties.focused) {
-                client.sendKeyEvent(0, keysym);
+                sendKey(0, keysym);
                 event.preventDefault();
             }   
         });
@@ -643,18 +918,70 @@ angular.module('client').directive('guacClient', [function guacClient() {
         // Universally handle all synthetic keydown events
         $scope.$on('guacSyntheticKeydown', function syntheticKeydownListener(event, keysym) {
             if ($scope.client.clientProperties.focused)
-                client.sendKeyEvent(1, keysym);
+                sendKey(1, keysym);
         });
         
         // Universally handle all synthetic keyup events
         $scope.$on('guacSyntheticKeyup', function syntheticKeyupListener(event, keysym) {
             if ($scope.client.clientProperties.focused)
-                client.sendKeyEvent(0, keysym);
+                sendKey(0, keysym);
+        });
+
+        // Handle paste events resulting from paste shortcuts, sending any
+        // pasted image to the remote desktop
+        $scope.$on('guacPaste', function pasteListener(event, e) {
+
+            if (!$scope.client || !$scope.client.clientProperties.focused)
+                return;
+
+            // Paste events resulting from a paste shortcut (including those
+            // fired by native key repeat while the shortcut is held) must not
+            // insert anything into the input sink: the remote desktop performs
+            // its own paste for the forwarded key press, and inserted text
+            // would otherwise also be typed by Guacamole.Keyboard's handling
+            // of "input" events. Pastes from elsewhere (such as the browser's
+            // Edit menu or context menu) keep their default behavior unless
+            // an image is sent below, as text pasted that way is typed into
+            // the remote desktop via those same "input" events.
+            if (pasteExpected || pasteKeyDown !== null) {
+
+                event.preventDefault();
+
+                // Handle only one paste event per press of a paste shortcut
+                if (!pasteExpected)
+                    return;
+
+                pasteExpected = false;
+
+            }
+
+            const clipboardData = e.clipboardData;
+            if (!clipboardData)
+                return;
+
+            const file = Array.from(clipboardData.files || []).find((item) => /^image\//.test(item.type));
+            if (!file)
+                return;
+
+            // Non-empty text takes precedence unless images are preferred
+            if (clipboardData.getData('text/plain') && !preferenceService.preferences.preferImageClipboard)
+                return;
+
+            event.preventDefault();
+            clipboardService.handlePastedImage(file);
+
         });
 
         // Track clipboard synchronization status
         $rootScope.$on('clipboardSyncInProgress', function clipboardSyncStatus(event, status) {
+
+            // Note when synchronization begins, limiting how long key events
+            // may be delayed
+            if (status && !clipboardSyncInProgress)
+                syncStartedAt = Date.now();
+
             clipboardSyncInProgress = status;
+
         });
 
         /**

@@ -106,6 +106,20 @@
 
         </div>
     </div>
+
+    <!-- Clipboard -->
+    <h2 class="header">{{'SETTINGS_PREFERENCES.SECTION_HEADER_CLIPBOARD' | translate}}</h2>
+    <div class="settings section clipboard-precedence">
+        <p>{{'SETTINGS_PREFERENCES.HELP_CLIPBOARD_PRECEDENCE' | translate}}</p>
+        <div class='form'>
+            <table class='fields'>
+                <tr>
+                    <th>{{'SETTINGS_PREFERENCES.FIELD_HEADER_PREFER_IMAGE_CLIPBOARD' | translate}}</th>
+                    <td><input ng-model="preferences.preferImageClipboard" type="checkbox"/></td>
+                </tr>
+            </table>
+        </div>
+    </div>
     
     <!-- User attributes section -->
     <div class="attributes" ng-show="canUpdateSelf && attributes.length">
