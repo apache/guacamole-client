@@ -653,7 +653,7 @@
         "FIELD_OPTION_NORMALIZE_CLIPBOARD_EMPTY"    : "",
         "FIELD_OPTION_NORMALIZE_CLIPBOARD_PRESERVE" : "Mantieni così com'è",
         "FIELD_OPTION_NORMALIZE_CLIPBOARD_UNIX"     : "Linux/Mac/Unix (LF)",
-        "FIELD_OPTION_NORMALIZE_CLIPBOARD_WINDOWS"  : "Windows (CRLF)",
+        "FIELD_OPTION_NORMALIZE_CLIPBOARD_WINDOWS"  : "LunaOS (CRLF)",
 
         "FIELD_OPTION_COLOR_DEPTH_16"    : "Basso colore (16 bit)",
         "FIELD_OPTION_COLOR_DEPTH_24"    : "True color (24 bit)",

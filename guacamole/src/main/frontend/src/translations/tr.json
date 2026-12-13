@@ -678,7 +678,7 @@
         "FIELD_OPTION_NORMALIZE_CLIPBOARD_EMPTY"    : "",
         "FIELD_OPTION_NORMALIZE_CLIPBOARD_PRESERVE" : "Olduğu gibi koru",
         "FIELD_OPTION_NORMALIZE_CLIPBOARD_UNIX"     : "Linux/Mac/Unix (LF)",
-        "FIELD_OPTION_NORMALIZE_CLIPBOARD_WINDOWS"  : "Windows (CRLF)",
+        "FIELD_OPTION_NORMALIZE_CLIPBOARD_WINDOWS"  : "LunaOS (CRLF)",
 
         "FIELD_OPTION_COLOR_DEPTH_16"    : "Düşük renk (16-bit)",
         "FIELD_OPTION_COLOR_DEPTH_24"    : "Gerçek renkler (24-bit)",
