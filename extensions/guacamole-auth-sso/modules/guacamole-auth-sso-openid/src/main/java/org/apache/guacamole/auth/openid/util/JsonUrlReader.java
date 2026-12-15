@@ -25,81 +25,135 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import org.jose4j.json.JsonUtil;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.jose4j.lang.JoseException;
 
-/*
- * Utility class to open a http connection to a URL, send a body
- * and receive a response in the form of a parsed JSON
+/**
+ * Utility for asynchronously retrieving JSON from OpenID endpoints.
  */
-
 public final class JsonUrlReader {
+
     /**
-     * Logger for this class.
+     * A shared HttpClient used for all asynchronous requests 
      */
-    private static final Logger logger = LoggerFactory.getLogger(JsonUrlReader.class);
+    private static final HttpClient client = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
 
     /**
      * Class to GET and POST to a URL and read the returned JSON. This class should
      * not be instantiated.
-     */
+     */            
     private JsonUrlReader() {}
 
     /**
-     * Method to POST or GET to a URL and recover the JSON in the form of a Map
+     * Fetches JSON from the given endpoint using GET.
      *
-     * @param String method
-     *      The http method to use. Should be "GET", "POST" or "PATCH".
-     *
-     * @param URI uri
-     *      A URI value giving the address where to recover the JSON
-     *
-     * @param String body
-     *      A pre-encoded body string to be sent to the address if the method is
-     *      "POST" or "PATCH". Ignored if the method is "GET".
+     * @param uri
+     *     The endpoint URI.
      *
      * @return
-     *      A Map<String,Object> containing the decoded json values.
+     *     A future containing the decoded JSON response.
+     *
+     * @throws IOException
+     *     If the URI is missing or invalid.
+     *
+     * @throws JoseException
+     *     If JSON returned can not be parsed.
+     *
      */
-    public static Map<String, Object> fetch(String method, URI uri, String body) throws IOException {
+    public static CompletableFuture<Map<String, Object>> get(URI uri) throws IOException {
+        return fetch(request(uri).GET().build());
+    }
+
+    /**
+     * Posts a form-encoded request body and fetches the JSON response.
+     *
+     * @param uri
+     *     The endpoint URI.
+     *
+     * @param form
+     *     The URL-encoded form body.
+     *
+     * @return
+     *     A future containing the decoded JSON response.
+     *
+     * @throws IOException
+     *     If the URI is missing or invalid.
+     *
+     * @throws JoseException
+     *     If JSON returned can not be parsed.
+     */
+    public static CompletableFuture<Map<String, Object>> postForm(URI uri, String form)
+            throws IOException {
+        HttpRequest request = request(uri)
+                .header("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+                .POST(HttpRequest.BodyPublishers.ofString(form, StandardCharsets.UTF_8))
+                .build();
+        return fetch(request);
+    }
+
+    /**
+     * Creates a builder for an HTTP request to the given endpoint, applying
+     * the timeout used by requests sent through this utility. The caller is
+     * responsible for selecting the HTTP method, adding any headers or body,
+     * and building the final request.
+     *
+     * @param uri
+     *     The absolute URI of the HTTP endpoint.
+     *
+     * @return
+     *     A builder initialized with the endpoint URI and the standard
+     *     per-request timeout.
+     *
+     * @throws IOException
+     *     If the URI is null or empty.
+     *
+     * @throws IllegalArgumentException
+     *     If the URI cannot be used to construct an HTTP request.
+     */
+    private static HttpRequest.Builder request(URI uri) throws IOException {
         if (uri == null || uri.toString().isEmpty()) {
-            throw new IOException("JsonUrlReader: Missing URL");
+            throw new IOException("Missing URL");
         }
+        return HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(30));
+    }
 
-        try {
-            HttpClient client = HttpClient.newHttpClient();
-            HttpRequest.Builder requestBuilder = HttpRequest.newBuilder().uri(uri);
-            if (!method.equals("GET")) {
-                // FIXME: If this function is ever used to post json bodies this header
-                // will need to be configurable
-                requestBuilder.header("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
-                .method(method, HttpRequest.BodyPublishers.ofString(body == null ? "" : body,
-                                                                    StandardCharsets.UTF_8));
-            }
-            else {
-                requestBuilder.GET();
-            }
+    /**
+     * Sends the given HTTP request asynchronously and decodes its response
+     * body as a JSON object using UTF-8. Only successful (2xx) HTTP responses
+     * are parsed. The response body is not logged, as it may contain
+     * authentication tokens or other sensitive values.
+     *
+     * The returned future completes exceptionally if the request fails,
+     * the server returns a non-2xx status, or the response body is not valid
+     * JSON. HTTP status failures include the status code but not the response
+     * body.
+     *
+     * @param request
+     *     The fully configured HTTP request to send.
+     *
+     * @return
+     *     A future that completes with the parsed JSON object, or
+     *     exceptionally if sending or processing the response fails.
+     */    
+    private static CompletableFuture<Map<String, Object>> fetch(HttpRequest request) {
+        return client.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+                .thenApply(response -> {
+                    if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                        throw new java.util.concurrent.CompletionException(
+                                new IOException("Unexpected HTTP status: " + response.statusCode()));
+                    }
 
-            // Asynchronous, non-blocking send, so that tomcat servlets are not blocked by outbound connection
-            CompletableFuture<HttpResponse<String>> future = client.sendAsync(requestBuilder.build(),
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-
-            HttpResponse<String> response = future.join();
-            int status = response.statusCode();
-            logger.debug("Response body: {}", response.body());
-            Map<String, Object> json = JsonUtil.parseJson(response.body());
-
-            if (status < 200 || status >= 300) {
-                throw new IOException("(status: " + status + "): " + json.toString());
-            }
-
-            return json;
-        }
-        catch (Exception e) {
-            throw new IOException("JsonUrlReader error: " + e.getMessage());
-        }
+                    try {
+                        return JsonUtil.parseJson(response.body());
+                    }
+                    catch (JoseException e) {
+                        throw new java.util.concurrent.CompletionException(e);
+                    }
+                });
     }
 }
