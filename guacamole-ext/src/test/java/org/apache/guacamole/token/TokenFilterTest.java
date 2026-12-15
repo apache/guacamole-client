@@ -111,4 +111,48 @@ public class TokenFilterTest {
         
     }
     
+    /**
+     * Verifies that line breaks, and any other text surrounding tokens, are
+     * preserved when a value containing tokens spans multiple lines.
+     */
+    @Test
+    public void testFilterMultilineValues() {
+
+        TokenFilter tokenFilter = new TokenFilter();
+        tokenFilter.setToken("TOKEN_A", "value-of-a");
+        tokenFilter.setToken("TOKEN_B", "value-of-b");
+
+        // Text before the first token and between tokens must be preserved
+        assertEquals(
+            "x=1\ny=value-of-b\nz=3",
+            tokenFilter.filter("x=1\ny=${TOKEN_B}\nz=3")
+        );
+
+        // Tokens on consecutive lines must each be substituted, with the
+        // line breaks between them preserved
+        assertEquals(
+            "x=value-of-a\ny=value-of-b\n",
+            tokenFilter.filter("x=${TOKEN_A}\ny=${TOKEN_B}\n")
+        );
+
+        // Blank lines and text following a token must be preserved
+        assertEquals(
+            "x=value-of-a text\n\ny=value-of-b",
+            tokenFilter.filter("x=${TOKEN_A} text\n\ny=${TOKEN_B}")
+        );
+
+        // Windows-style line breaks must be preserved as well
+        assertEquals(
+            "x=value-of-a\r\ny=value-of-b",
+            tokenFilter.filter("x=${TOKEN_A}\r\ny=${TOKEN_B}")
+        );
+
+        // Escaped tokens on later lines must remain escaped
+        assertEquals(
+            "x=value-of-a\n${NOT_A_TOKEN}",
+            tokenFilter.filter("x=${TOKEN_A}\n$${NOT_A_TOKEN}")
+        );
+
+    }
+
 }
