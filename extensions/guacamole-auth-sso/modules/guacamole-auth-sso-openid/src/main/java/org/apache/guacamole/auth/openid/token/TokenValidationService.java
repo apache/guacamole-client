@@ -30,6 +30,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletionException;
 import org.apache.guacamole.GuacamoleException;
 import org.apache.guacamole.auth.openid.conf.ConfigurationService;
 import org.apache.guacamole.auth.openid.util.JsonUrlReader;
@@ -200,14 +201,13 @@ public class TokenValidationService {
                 bodyBuilder.append("&").append(urlencode("code_verifier", verifier));
             }
 
-            Map<String,Object> json = 
-                    JsonUrlReader.fetch("POST", confService.getTokenEndpoint(),
-                                        bodyBuilder.toString());
+            Map<String,Object> json = JsonUrlReader.postForm(confService.getTokenEndpoint(),
+                    bodyBuilder.toString()).join();
 
             return (String) json.get("id_token");
 
         }
-        catch (IOException e) {
+        catch (IOException | CompletionException e) {
             logger.error("Rejected invalid OpenID code exchange: {}", e.getMessage(), e);
         }
         return null;

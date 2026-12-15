@@ -203,46 +203,62 @@ public class OpenIDWellKnown {
             return;
         }
     
-        // Call to well-known endpoint might fail, so allow several tries before giving up
+        // Call to well-known endpoint might fail, so allow several tries before giving up.
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
-        
+
         Runnable task = new Runnable() {
             int attempts = 0;
+
+            private void retry(Throwable error) {
+                logger.debug("Rejecting well-known endpoint: {}", error.getMessage());
+
+                if (attempts >= MAX_ATTEMPTS) {
+                    logger.info("Timeout on well-known endpoint");
+                    scheduler.shutdown();
+                    initializedLatch.countDown();
+                }
+                else
+                    scheduler.schedule(this, DELAY_SECONDS, TimeUnit.SECONDS);
+            }
 
             @Override
             public void run() {
                 attempts++;
 
                 try {
-                    Map<String,Object> json = JsonUrlReader.fetch("GET", getWellKnownEndpoint(), "");
-                    issuer = (String) json.get("issuer");
-                    authorization_endpoint = UriBuilder.fromUri((String) json.get("authorization_endpoint")).build();
-                    token_endpoint = UriBuilder.fromUri((String) json.get("token_endpoint")).build();
-                    jwks_uri = UriBuilder.fromUri((String) json.get("jwks_uri")).build();
+                    JsonUrlReader.get(getWellKnownEndpoint()).whenComplete((json, error) -> {
+                        if (error != null) {
+                            retry(error);
+                            return;
+                        }
 
-                    logger.info("OIDC well-known\n" +
-                                "  issuer                 : {}\n" +
-                                "  authorization_endpoint : {}\n" +
-                                "  token_endpoint         : {}\n" +
-                                "  jwks_uri               : {}\n",
-                                issuer, authorization_endpoint, token_endpoint, jwks_uri);
+                        try {
+                            issuer = (String) json.get("issuer");
+                            authorization_endpoint = UriBuilder.fromUri((String) json.get("authorization_endpoint")).build();
+                            token_endpoint = UriBuilder.fromUri((String) json.get("token_endpoint")).build();
+                            jwks_uri = UriBuilder.fromUri((String) json.get("jwks_uri")).build();
 
-                    scheduler.shutdown();
-                    initializedLatch.countDown();
-                    return;
+                            logger.info("OIDC well-known\n" +
+                                        "  issuer                 : {}\n" +
+                                        "  authorization_endpoint : {}\n" +
+                                        "  token_endpoint         : {}\n" +
+                                        "  jwks_uri               : {}\n",
+                                        issuer, authorization_endpoint, token_endpoint, jwks_uri);
+
+                            scheduler.shutdown();
+                            initializedLatch.countDown();
+                        }
+                        catch (Exception e) {
+                            retry(e);
+                        }
+                    });
                 }
                 catch (Exception e) {
-                    logger.debug("Rejecting well-known endpoint : {}", e.getMessage());
-                }
-
-                if (attempts >= MAX_ATTEMPTS) {
-                    logger.info("Timeout on well-known on endpoint");
-                    scheduler.shutdown();
-                    initializedLatch.countDown();
+                    retry(e);
                 }
             }
         };
 
-        scheduler.scheduleAtFixedRate(task, 0, DELAY_SECONDS, TimeUnit.SECONDS);
+        scheduler.execute(task);
     }
 }
