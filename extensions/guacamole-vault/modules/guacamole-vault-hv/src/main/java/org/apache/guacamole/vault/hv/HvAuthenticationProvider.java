@@ -23,14 +23,14 @@ import org.apache.guacamole.GuacamoleException;
 import org.apache.guacamole.vault.VaultAuthenticationProvider;
 
 /**
- * VaultAuthenticationProvider implementation which reads secrets from
- * Hashicorp Vault
+ * {@link VaultAuthenticationProvider} implementation which reads secrets from
+ * HashiCorp Vault.
  */
 public class HvAuthenticationProvider extends VaultAuthenticationProvider {
 
     /**
-     * Creates a new HvKeyVaultAuthenticationProvider which reads secrets
-     * from a configured OpenBao/Hashicorp Vault.
+     * Creates a new authentication provider that reads secrets from a
+     * configured OpenBao or HashiCorp Vault.
      *
      * @throws GuacamoleException
      *     If configuration details cannot be read from guacamole.properties.
@@ -39,6 +39,12 @@ public class HvAuthenticationProvider extends VaultAuthenticationProvider {
         super(new HvAuthenticationProviderModule());
     }
 
+    /**
+     * Returns the identifier used to select this authentication provider.
+     *
+     * @return
+     *     The identifier {@code hashicorp-vault}.
+     */
     @Override
     public String getIdentifier() {
         return "hashicorp-vault";

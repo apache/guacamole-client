@@ -35,8 +35,8 @@ import org.springframework.vault.authentication.ClientAuthentication;
 import org.springframework.vault.support.VaultToken;
 
 /**
- * A spring-vault ClientAuthentication class for VaultAgent sink 
- * files
+ * A Spring Vault {@link ClientAuthentication} implementation that reads
+ * authentication tokens from Vault Agent sink files.
  */
 public final class FileTokenAuthentication implements ClientAuthentication {
 
@@ -69,11 +69,11 @@ public final class FileTokenAuthentication implements ClientAuthentication {
         this.tokenPath = Path.of(tokenPath);
     }
 
-    /*
-     * Returns the current token
+    /**
+     * Returns the current token.
      *
-     * @return VaultToken
-     *      The current vault token
+     * @return
+     *     The current Vault token.
      */
     @Override
     public VaultToken login() {

@@ -26,26 +26,29 @@ import org.apache.guacamole.net.event.TunnelConnectEvent;
 import org.apache.guacamole.net.event.listener.Listener;
 
 /**
- * Listen for TunnelConnectEvent and TunnelCLoseEvent and pass to
- * HvClientProvider to see if they correspond to an active ldap
- * service account connection
+ * Listens for tunnel connect and close events and passes them to
+ * {@link HvClientProvider} to check whether they correspond to an active LDAP
+ * service account connection.
  */
 public class HvTunnelEventListener implements Listener {
 
     /**
-     * Default constructor for ProviderFactory
+     * Creates a new event listener.
      */
     public HvTunnelEventListener() { 
         // Constructor deliberately empty
     }
 
     /**
-     * The LDAP session interface checks out session that then can not be
-     * used till they are checked in. Use a TunnelConnectEvent listener to
-     * add a checkin task to the sessions
+     * Updates LDAP sessions when tunnels connect or close. A connect event
+     * associates a checked-out session with its tunnel so that a later close
+     * event can check the session back in.
      *
      * @param event
-     *      A tunnel connect/close event
+     *     The event to handle.
+     *
+     * @throws GuacamoleException
+     *     If handling the event fails.
      */
     @Override
     public void handleEvent(final Object event) throws GuacamoleException {

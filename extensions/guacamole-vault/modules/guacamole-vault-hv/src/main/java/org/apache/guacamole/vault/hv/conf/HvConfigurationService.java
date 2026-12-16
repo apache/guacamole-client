@@ -33,8 +33,8 @@ import org.apache.guacamole.vault.conf.VaultConfigurationService;
 import org.apache.guacamole.vault.hv.secret.HvSshKeys;
 
 /**
- * Service class to retrieve configuration information for an OpenBao
- * or Hashicorp Vault.
+ * Service class for retrieving configuration information for OpenBao or
+ * HashiCorp Vault.
  */
 @Singleton
 public class HvConfigurationService extends VaultConfigurationService {
@@ -55,13 +55,13 @@ public class HvConfigurationService extends VaultConfigurationService {
     public static final int DEFAULT_CONNECTION_TIMEOUT = 10_000;
 
     /**
-     * The default ssh connection tiemout in seconds.
+     * The default validity period of generated SSH certificates, in seconds.
      */
     public static final int DEFAULT_SSH_CONNECTION_TIMEOUT = 1800;
 
     /**
-     * The default vault token renewal delay in milliseconds. Expiring
-     * tokens will be renewed at least this delay before expiration
+     * The default Vault token renewal delay in milliseconds. Expiring tokens
+     * will be renewed at least this long before expiration.
      */
     public static final int DEFAULT_TOKEN_RENEWAL_DELAY = 10_000;
 
@@ -76,20 +76,20 @@ public class HvConfigurationService extends VaultConfigurationService {
     public static final Boolean DEFAULT_ALLOW_USER_CONFIG = false;
 
     /**
-     * The name of the file which contains the YAML mapping of connection
-     * parameter token to secrets within Hashicorp Vault.
+     * The name of the file containing the YAML mapping of connection
+     * parameter tokens to secrets within HashiCorp Vault.
      */
     private static final String TOKEN_MAPPING_FILENAME = "vault-token-mapping.yml";
 
     /**
      * The name of the properties file containing Guacamole configuration
      * properties whose values are the names of corresponding secrets within
-     * Hashicorp Vault.
+     * HashiCorp Vault.
      */
     private static final String PROPERTIES_FILENAME = "guacamole.properties.vlt";
 
     /**
-     * The URI of the hashicorp or OpenBao vault to use.
+     * The URI of the HashiCorp Vault or OpenBao server to use.
      */
     private static final URIGuacamoleProperty VAULT_URI =
             new URIGuacamoleProperty() {
@@ -109,7 +109,7 @@ public class HvConfigurationService extends VaultConfigurationService {
     };
 
     /**
-     * The authentication username to use to access the vault in place of the token
+     * The authentication username to use to access the Vault in place of a token.
      */
     private static final StringGuacamoleProperty VAULT_USERNAME =
             new StringGuacamoleProperty() {
@@ -119,7 +119,7 @@ public class HvConfigurationService extends VaultConfigurationService {
     };
 
     /**
-     * The authentication password to use to access the vault in place of the token
+     * The authentication password to use to access the Vault in place of a token.
      */
     private static final StringGuacamoleProperty VAULT_PASSWORD =
             new StringGuacamoleProperty() {
@@ -205,140 +205,135 @@ public class HvConfigurationService extends VaultConfigurationService {
     private Environment environment;
 
     /**
-     * Creates a new HvConfigurationService which reads the configuration
-     * from "hv-token-mapping.yml" and properties from
-     * "guacamole.properties.hv". The token mapping is a YAML file which lists
-     * each connection parameter token and the name of the secret from which
-     * the value for that token should be read, while the properties file is an
-     * alternative to guacamole.properties where each property value is the
-     * name of a secret containing the actual value.
+     * Creates a new service that reads token mappings from
+     * {@code vault-token-mapping.yml} and Vault-backed properties from
+     * {@code guacamole.properties.vlt}. The mapping file associates connection
+     * parameter tokens with secret names. The properties file provides an
+     * alternative to {@code guacamole.properties} in which each property value
+     * is the name of a secret containing the actual value.
      */
     public HvConfigurationService() {
         super(TOKEN_MAPPING_FILENAME, PROPERTIES_FILENAME);
     }
 
     /**
-     * The URI of the hashicorp or OpenBao vault to use.
+     * Returns the URI of the HashiCorp Vault or OpenBao server to use.
      *
      * @return
-     *      The Hashicorp or OpenBao server URI (e.g., "http://localhost:8200").
+     *     The HashiCorp Vault or OpenBao server URI.
      *
      * @throws GuacamoleException
-     *     If the property is not defined in guacamole.properties or
-     *     guacamole.properties can not be parsed.
+     *     If the property is not defined in {@code guacamole.properties} or
+     *     the configuration cannot be parsed.
      */
     public URI getVaultUri() throws GuacamoleException {
         return environment.getRequiredProperty(VAULT_URI);
     }
 
     /**
-     * The authentication token to use to access the vault.
+     * Returns the authentication token used to access the Vault.
      *
      * @return
-     *      The Hashicorp or OpenBao authentication token.
+     *     The HashiCorp Vault or OpenBao authentication token.
      *
      * @throws GuacamoleException
-     *     If the property is not defined in guacamole.properties or
-     *     guacamole.properties can not be parsed.
+     *     If the configuration cannot be parsed.
      */
     public String getVaultToken() throws GuacamoleException {
         return environment.getProperty(VAULT_TOKEN);
     }
 
     /**
-     * The authentication Username to use to access the vault.
+     * Returns the authentication username used to access the Vault.
      *
      * @return
-     *      The Hashicorp or OpenBao authentication Username
+     *     The HashiCorp Vault or OpenBao authentication username.
      *
      * @throws GuacamoleException
-     *     If the property is not defined in guacamole.properties or
-     *     guacamole.properties can not be parsed.
+     *     If the configuration cannot be parsed.
      */
     public String getVaultUsername() throws GuacamoleException {
         return environment.getProperty(VAULT_USERNAME);
     }
 
     /**
-     * The authentication Password to use to access the vault.
+     * Returns the authentication password used to access the Vault.
      *
-     * @return String
-     *      The Hashicorp or OpenBao authentication Password
+     * @return
+     *     The HashiCorp Vault or OpenBao authentication password.
      *
      * @throws GuacamoleException
-     *     If the property is not defined in guacamole.properties or
-     *     guacamole.properties can not be parsed.
+     *     If the configuration cannot be parsed.
      */
     public String getVaultPassword() throws GuacamoleException {
         return environment.getProperty(VAULT_PASSWORD);
     }
 
     /**
-     * The maximum time that the cached data is considered valid in
-     * milliseconds.
+     * Returns the maximum lifetime of cached data, in milliseconds.
      *
      * @return
-     *      The cache lifetime in milliseconds.
+     *     The cache lifetime in milliseconds.
      *
      * @throws GuacamoleException
-     *     If guacamole.properties can not be parsed.
+     *     If {@code guacamole.properties} cannot be parsed.
      */
     public int getVaultCacheLifetime() throws GuacamoleException {
         return environment.getProperty(VAULT_CACHE_LIFETIME, DEFAULT_CACHE_LIFETIME);
     }
 
     /**
-     * The maximum time that a request to the vault server can take in
+     * Returns the maximum duration of a request to the Vault server, in
      * milliseconds.
      *
      * @return
-     *      The request timeout in milliseconds.
+     *     The request timeout in milliseconds.
      *
      * @throws GuacamoleException
-     *     If guacamole.properties can not be parsed.
+     *     If {@code guacamole.properties} cannot be parsed.
      */
     public int getRequestTimeout() throws GuacamoleException {
         return environment.getProperty(VAULT_REQUEST_TIMEOUT, DEFAULT_REQUEST_TIMEOUT);
     }
 
     /**
-     * The maximum time that a connection to the vault server can take in
+     * Returns the maximum duration of a connection to the Vault server, in
      * milliseconds.
      *
      * @return
-     *      The connection timeout in milliseconds.
+     *     The connection timeout in milliseconds.
      *
      * @throws GuacamoleException
-     *     If guacamole.properties can not be parsed.
+     *     If {@code guacamole.properties} cannot be parsed.
      */
     public int getConnectionTimeout() throws GuacamoleException {
         return environment.getProperty(VAULT_CONNECTION_TIMEOUT, DEFAULT_CONNECTION_TIMEOUT);
     }
 
     /**
-     * The renewal delay, in milliseconds of expiring token. A token will be renewed
-     * prior to it expiration by this delay
+     * Returns the renewal delay, in milliseconds, for an expiring token. A token
+     * is renewed this long before it expires.
      *
      * @return
-     *      The renewal delay in milliseconds.
+     *     The renewal delay in milliseconds.
      *
      * @throws GuacamoleException
-     *     If guacamole.properties can not be parsed.
+     *     If {@code guacamole.properties} cannot be parsed.
      */
     public int getTokenRenewalDelay() throws GuacamoleException {
         return environment.getProperty(VAULT_TOKEN_RENEWAL_DELAY, DEFAULT_TOKEN_RENEWAL_DELAY);
     }
 
     /**
-     * The type of SSH certificates are will be generated. Must be either
-     * 'rsa' for 4096-bit RSA keys, 'ec' for ECDSA NIST P-256/P-384/P-521 keys
-     *  or 'ed25519'.
+     * Returns the SSH key type to generate: {@code rsa} for RSA keys,
+     * {@code ec} for ECDSA keys, or {@code ed25519}.
      *
      * @return
-     *      The ssh type to use.
+     *     The SSH key type to use.
      *
      * @throws GuacamoleException
-     *     If guacamole.properties can not be parsed.
+     *     If {@code guacamole.properties} cannot be parsed or the configured
+     *     key type is unsupported.
      */
     public String getSshType() throws GuacamoleException {
         final String type = environment.getProperty(VAULT_SSH_TYPE, DEFAULT_SSH_TYPE);
@@ -349,27 +344,26 @@ public class HvConfigurationService extends VaultConfigurationService {
     }
 
     /**
-     * The maximum time that a signed SSH certificate is considered valid in
-     * milliseconds.
+     * Returns the validity period of a signed SSH certificate, in seconds.
      *
      * @return
-     *      The ssh connection timeout in milliseconds.
+     *     The certificate validity period in seconds.
      *
      * @throws GuacamoleException
-     *     If guacamole.properties can not be parsed.
+     *     If {@code guacamole.properties} cannot be parsed.
      */
     public int getSshConnectionTimeout() throws GuacamoleException {
         return environment.getProperty(VAULT_SSH_CONNECTION_TIMEOUT, DEFAULT_SSH_CONNECTION_TIMEOUT);
     }
 
     /**
-     * Return whether user-level HV configs should be enabled. If this
-     * flag is set to true, users vaults can be used to supply secrets.
-     * If set to false, no existing user-specific HV configuration
-     * will be exposed through the UI or used when looking up secrets.
+     * Returns whether user-level Vault configuration is enabled. If enabled,
+     * users' Vault configurations may supply secrets. If disabled, user-level
+     * configuration is neither exposed in the UI nor used for secret lookup.
      *
      * @return
-     *     true if user-specific HV configuration is enabled, false otherwise.
+     *     {@code true} if user-specific Vault configuration is enabled;
+     *     {@code false} otherwise.
      *
      * @throws GuacamoleException
      *     If the value specified within guacamole.properties cannot be
@@ -379,12 +373,24 @@ public class HvConfigurationService extends VaultConfigurationService {
         return environment.getProperty(VAULT_ALLOW_USER_CONFIG, DEFAULT_ALLOW_USER_CONFIG);
     }
 
+    /**
+     * Usernames are not split for HashiCorp Vault authentication.
+     *
+     * @return
+     *     {@code false}.
+     */
     @Override
     public boolean getSplitWindowsUsernames() throws GuacamoleException {
         // Not needed for Hashicorp/OpenBao - return false
         return false;
     }
 
+    /**
+     * User records are not matched by domain for HashiCorp Vault authentication.
+     *
+     * @return
+     *     {@code false}.
+     */
     @Override
     public boolean getMatchUserRecordsByDomain() throws GuacamoleException {
         // Not needed for Hashicorp/OpenBao - return false
@@ -392,32 +398,47 @@ public class HvConfigurationService extends VaultConfigurationService {
     }
     
     /**
-     * Class containing the configuration associated with a client instance
+     * Configuration values associated with a Vault client instance.
      */
     public class VaultInfo {
         
         /** 
-          * Stores value of vault specific 'vault-uri'
+          * The Vault-specific {@code vault-uri} value.
           */
         private final URI uri;          
 
         /** 
-         * Stores value of vault specific 'vault-token'
+         * The Vault-specific {@code vault-token} value.
          */
         private final String token;
 
         /** 
-         * Stores value of vault specific 'vault-username'
+         * The Vault-specific {@code vault-username} value.
          */
         private final String username;
 
         /**
-         * Stores value of vault specific 'vault-password'
+         * The Vault-specific {@code vault-password} value.
          */
         public final String password;
 
         /**
-         * Construct a class containing Vault specific configuration options.
+         * Creates a container for Vault-specific configuration options.
+         *
+         * @param uri
+         *     The Vault server URI.
+         *
+         * @param token
+         *     The authentication token, or {@code null} if username/password
+         *     authentication is used.
+         *
+         * @param username
+         *     The authentication username, or {@code null} if token
+         *     authentication is used.
+         *
+         * @param password
+         *     The authentication password, or {@code null} if token
+         *     authentication is used.
          */
         public VaultInfo(final URI uri, final String token, final String username, final String password) {
             this.uri = uri;
@@ -427,140 +448,122 @@ public class HvConfigurationService extends VaultConfigurationService {
         }
 
         /**
-         * The URI of the hashicorp or OpenBao vault to use.
+         * Returns the URI of the HashiCorp Vault or OpenBao server to use.
          *
          * @return
-         *      The Hashicorp or OpenBao server URI (e.g., "http://localhost:8200").
-         *
-         * @throws GuacamoleException
-         *     If the property is not defined in guacamole.properties or
-         *     guacamole.properties can not be parsed.
+         *     The HashiCorp Vault or OpenBao server URI.
          */
         public URI getVaultUri() throws GuacamoleException {
             return uri;
         }
      
         /**
-         * The authentication token to use to access the vault.
+         * Returns the authentication token used to access the Vault.
          *
          * @return
-         *      The Hashicorp or OpenBao authentication token.
-         *
-         * @throws GuacamoleException
-         *     If the property is not defined in guacamole.properties or
-         *     guacamole.properties can not be parsed.
+         *     The HashiCorp Vault or OpenBao authentication token.
          */
         public String getVaultToken() throws GuacamoleException {
             return token;
         }
 
         /**
-         * The authentication Username to use to access the vault.
+         * Returns the authentication username used to access the Vault.
          *
          * @return
-         *      The Hashicorp or OpenBao authentication Username
-         *
-         * @throws GuacamoleException
-         *     If the property is not defined in guacamole.properties or
-         *     guacamole.properties can not be parsed.
+         *     The HashiCorp Vault or OpenBao authentication username.
          */
         public String getVaultUsername() throws GuacamoleException {
             return username;
         }
 
         /**
-         * The authentication Password to use to access the vault.
+         * Returns the authentication password used to access the Vault.
          *
-         * @return String
-         *      The Hashicorp or OpenBao authentication Password
-         *
-         * @throws GuacamoleException
-         *     If the property is not defined in guacamole.properties or
-         *     guacamole.properties can not be parsed.
+         * @return
+         *     The HashiCorp Vault or OpenBao authentication password.
          */
         public String getVaultPassword() throws GuacamoleException {
             return password;
         }
         
         /**
-         * The maximum time that the cached data is considered valid in
-         * milliseconds.
+         * Returns the maximum lifetime of cached data, in milliseconds.
          *
          * @return
-         *      The cache lifetime in milliseconds.
+         *     The cache lifetime in milliseconds.
          *
          * @throws GuacamoleException
-         *     If guacamole.properties can not be parsed.
+         *     If {@code guacamole.properties} cannot be parsed.
          */
         public int getVaultCacheLifetime() throws GuacamoleException {
             return HvConfigurationService.this.getVaultCacheLifetime();
         }
 
         /**
-         * The maximum time that a request to the vault server can take in
+         * Returns the maximum duration of a request to the Vault server, in
          * milliseconds.
          *
          * @return
-         *      The request timeout in milliseconds.
+         *     The request timeout in milliseconds.
          *
          * @throws GuacamoleException
-         *     If guacamole.properties can not be parsed.
+         *     If {@code guacamole.properties} cannot be parsed.
          */
         public int getRequestTimeout() throws GuacamoleException {
             return HvConfigurationService.this.getRequestTimeout();
         }
 
         /**
-         * The maximum time that a connection to the vault server can take in
+         * Returns the maximum duration of a connection to the Vault server, in
          * milliseconds.
          *
          * @return
-         *      The connection timeout in milliseconds.
+         *     The connection timeout in milliseconds.
          *
          * @throws GuacamoleException
-         *     If guacamole.properties can not be parsed.
+         *     If {@code guacamole.properties} cannot be parsed.
          */
         public int getConnectionTimeout() throws GuacamoleException {
             return HvConfigurationService.this.getConnectionTimeout();
         }
 
         /**
-         * The renewal delay, in milliseconds of expiring token. A token will be renewed
-         * prior to it expiration by this delay
+         * Returns the renewal delay, in milliseconds, for an expiring token.
+         * A token is renewed this long before it expires.
          *
          * @return
-         *      The renewal delay in milliseconds.
+         *     The renewal delay in milliseconds.
          *
          * @throws GuacamoleException
-         *     If guacamole.properties can not be parsed.
+         *     If {@code guacamole.properties} cannot be parsed.
          */
         public int getTokenRenewalDelay() throws GuacamoleException {
             return HvConfigurationService.this.getTokenRenewalDelay();
         }
 
         /**
-         * The type of SSH certificates are will be generated. Must be either
-         * 'rsa' for 4096-bit RSA keys, 'ec' for ECDSA NIST P-256 keys or 'ed25519'.
+         * Returns the type of SSH certificate key to generate: {@code rsa} for
+         * a 4096-bit RSA key, {@code ec} for an ECDSA key, or {@code ed25519}.
          *
          * @return
-         *      The ssh type to use.
+         *     The SSH key type to use.
          *
          * @throws GuacamoleException
-         *     If guacamole.properties can not be parsed.
+         *     If {@code guacamole.properties} cannot be parsed.
          */
         public String getSshType() throws GuacamoleException {
             return HvConfigurationService.this.getSshType();
         }
 
         /**
-         * The maximum time that a signed SSH certificate is considered valid in
-         * milliseconds.
+         * Returns the validity period of a signed SSH certificate, in seconds.
          *
          * @return
-         *      The ssh connection timeout in milliseconds.
+         *     The certificate validity period in seconds.
          *
          * @throws GuacamoleException
-         *     If guacamole.properties can not be parsed.
+         *     If {@code guacamole.properties} cannot be parsed.
          */
         public int getSshConnectionTimeout() throws GuacamoleException {
             return HvConfigurationService.this.getSshConnectionTimeout();

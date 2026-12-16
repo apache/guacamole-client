@@ -48,8 +48,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * A Provider for a OpenBao/Hashicorp Vault client for a particular
- * configuration.
+ * Provides a client for a particular OpenBao or HashiCorp Vault configuration.
  */
 @Singleton
 public class HvClientProvider {
@@ -87,8 +86,9 @@ public class HvClientProvider {
 
 
     /**
-     * Public constructor for Guice, so that we can instantiate the existing
-     * Vault clients early, to avoid problems with expiring tokens
+     * Creates a provider and initializes its shutdown state. Guice invokes this
+     * constructor to make application-wide Vault clients available early, which
+     * allows token renewal to begin before tokens expire.
      *
      * @param confService
      *      Service for retrieving configuration information
@@ -189,8 +189,9 @@ public class HvClientProvider {
      * Returns the application-wide HVClient if one exists, else null.
      *
      * @return
-     *     The HVClient instances associated with the application-wide configuration
-     *     attributes from guacamole.properties.
+     *     The client associated with the application-wide configuration in
+     *     {@code guacamole.properties}, or {@code null} if no valid configuration
+     *     is present.
      *
      * @throws GuacamoleException
      *     If an error occurs while attempting to retrieve the HV configuration attribute.
@@ -207,24 +208,23 @@ public class HvClientProvider {
     }
 
     /**
-     * Search for HV configuration attributes, recursing up the connection group tree
-     * until a connection group with the appropriate attribute is found. If the HV
-     * configuration is found, the corresponding HVClient will be returned, else null.
+     * Searches the connection group tree for Vault configuration, starting at the
+     * connectable's parent group (or the group itself). Returns the client for the
+     * first group with a valid configuration, or {@code null} if none is found.
      *
      * @param userContext
-     *     The userContext associated with the connection or connection group.
+     *     The user context associated with the connection or connection group.
      *
      * @param connectable
-     *     A connection or connection group for which the tokens are being replaced.
+     *     The connection or connection group for which tokens are being replaced.
      *
      * @return
-     *     The value of the HVClient corresponding to the configuration attributes if
-     *     found in the tree, else null
+     *     The client for the first matching group, or {@code null} if no group has
+     *     a valid Vault configuration.
      *
      * @throws GuacamoleException
-     *     If an error occurs while attempting to retrieve the HV configurations attributes,
-     *     or if no HV configuration is found in the connection group tree, and the value is
-     *     also not defined in the config file.
+     *     If an error occurs while retrieving configuration attributes or creating
+     *     the client.
      */
     public HvClient getConnectionGroupHvClient(final UserContext userContext,
             final Connectable connectable) throws GuacamoleException {
@@ -289,21 +289,19 @@ public class HvClientProvider {
     }
 
     /**
-     * Return the HVclient for the current user IFF User HV configuration
-     * is enabled globally, and are enabled for the given connectable. If no
-     * HV configuartion exists for the given user or HV configurations are not
-     * enabled, null will be returned.
+     * Returns the current user's Vault client if user-specific configuration is
+     * enabled globally and for the given connectable. Returns {@code null} if
+     * the configuration is disabled or no valid user configuration exists.
      *
      * @param userContext
-     *    The user context from which the current user should be fetched.
+     *     The user context from which the current user should be fetched.
      *
      * @param connectable
-     *    The connectable to which the connection is being established. This
-     *    is the connection which will be checked to see if user HV configs
-     *    are enabled.
+     *     The connectable being checked for user-specific Vault configuration.
      *
      * @return
-     *     The value of the user HVClient if found for the current user, else null.
+     *     The current user's Vault client, or {@code null} if no valid
+     *     configuration is available.
      *
      * @throws GuacamoleException
      *     If an error occurs while attempting to fetch the HV config.
@@ -342,20 +340,18 @@ public class HvClientProvider {
     }
 
     /**
-     * Return an ordered list of non null HVClients. The application-wide
-     * client is first if non null, followed by the ConnectionGroup client,
-     * and finally the User client. This order is important to ensure that
-     * the adminsitrator always has control of the injected tokens.
+     * Returns the configured clients in precedence order: application-wide,
+     * connection group, then user-specific. This order ensures that an
+     * application-wide value takes precedence over values supplied at narrower
+     * scopes.
      *
      * @param userContext
-     *    The user context from which the current user should be fetched.
+     *     The user context from which the current user should be fetched.
      *
      * @param connectable
-     *    The connectable to which the connection is being established. This
-     *    is the connection which will be checked to see if user HV configs
-     *    are enabled.
+     *     The connectable being checked for Vault configuration.
      *
-   * @return
+     * @return
      *     The values of the HVClient corresponding to the application-wide,
      *     connectionGroup and User HVClients in an ordered list.
      *
@@ -388,12 +384,11 @@ public class HvClientProvider {
     }
 
     /**
-     * The LDAP session interface checks out sessions that then can not be
-     * used till they are checked in. This function searchs all HVClient
-     * until one responds that it has treated the event.
+     * Checks each cached client to find and update the LDAP session associated
+     * with the given tunnel event.
      *
      * @param event
-     *      A TunnelConnectEvent or TunnelCloseEvent
+     *     A {@link TunnelConnectEvent} or {@link TunnelCloseEvent}.
      */
     public static void treatLdapSession(final Object event) {
         if (event instanceof TunnelConnectEvent) {
@@ -422,16 +417,13 @@ public class HvClientProvider {
     public interface HvClientFactory {
 
         /**
-         * Returns a new instance of a HvClient instance associated with
-         * the provided HV configuration options and API interval.
+         * Creates a client for the provided Vault configuration.
          *
-         * @param VaultInfo
-         *      The Vault configuration information associated with the instance.
-         *      to create.
+         * @param vaultInfo
+         *     The Vault configuration information for the client to create.
          *
          * @return
-         *     A new HvClient instance associated with the provided HV configuration
-         *     options.
+         *     A client associated with the provided Vault configuration.
          */
         HvClient create(@Nonnull VaultInfo vaultInfo);
 

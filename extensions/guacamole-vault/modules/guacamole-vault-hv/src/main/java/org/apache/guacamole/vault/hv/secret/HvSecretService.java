@@ -43,10 +43,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Service which retrieves secrets from OpenBao/Hashicorp Vault.
- * The configuration used to connect to HV can be set at a global
- * level using guacamole.properties, using a connection group
- * attribute, or users attributes.
+ * Service that retrieves secrets from OpenBao or HashiCorp Vault. Vault
+ * configuration may be supplied globally through {@code guacamole.properties},
+ * through a connection group attribute, or through user attributes.
  */
 @Singleton
 public class HvSecretService implements VaultSecretService {
@@ -359,21 +358,19 @@ public class HvSecretService implements VaultSecretService {
      * a successful lookup, including one returning no value, takes precedence.
      *
      * @param clients
-     *      An ordered list of HvClient with application-wide client, ConnectionGroup
-     *      client followed by User client values, to ensure the adminsitrator always
-     *      has the last word on token resolution
+     *     An ordered list of clients, with application-wide configuration first,
+     *     followed by connection-group and user-specific configurations.
      *
-     * @param FinalName
-     *     The HV notation of the secret to retrieve.
+     * @param finalName
+     *     The Vault notation of the secret to retrieve.
      *
      * @param username
      *     The connection username, that must be non null for SSH certificate
      *     generation.
      *
      * @param key
-     *     A pseudo-unique key to use to stored cached secrets, to keep secrets
-     *     associated with the same connection together, even if they vault token
-     *     itself is not unique.
+     *     A pseudo-unique key used to cache secrets for the same connection,
+     *     even if the Vault token itself is not unique.
      *
      * @return
      *     A Future which completes with the value of the secret represented by

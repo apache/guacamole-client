@@ -34,34 +34,33 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * A Class using Apache MINA SSHD to create temporary SSH keys and
- * corresponding public certificates. It supports the creation of
- * RSA-4096 and ed25519 keys only.
+ * A class that uses Apache MINA SSHD to generate temporary SSH keys and
+ * corresponding public keys. It supports RSA, ECDSA, and ED25519 keys.
  */
 public class HvSshKeys {
     /**
-     * The value of vault-ssh-type to use for RSA certificate
+     * The value of {@code vault-ssh-type} to use for RSA certificates.
      */
     public static final String RSA = "rsa";
 
     /**
-     * The value of vault-ssh-type to use for ED25519 certificate
+     * The value of {@code vault-ssh-type} to use for ED25519 certificates.
      */
     public static final String ED25519 = "ed25519";
 
     /**
-     * The value of vault-ssh-type to use for EC (ECDSA with NIST P-256
-     * P-384 or P-521 curve) certificate
+     * The value of {@code vault-ssh-type} to use for EC (ECDSA with a NIST
+     * P-256, P-384, or P-521 curve) certificates.
      */
     public static final String EC = "ec";
 
-   /**
-     * A token query parameter to modify the ssh type
+    /**
+     * A token query parameter that modifies the SSH key type.
      */
     public static final String VAULT_SSH_KEY_TYPE = "key_type";
 
     /**
-     * A token query parameter to modify the ssh key bits
+     * A token query parameter that modifies the SSH key size.
      */
     public static final String VAULT_SSH_KEY_BITS = "key_bits";
 
@@ -71,28 +70,37 @@ public class HvSshKeys {
     private static final Logger logger = LoggerFactory.getLogger(HvSshKeys.class);
 
     /**
-     * The OpenSSH encoded private SSH key
+     * The OpenSSH-encoded private SSH key.
      */
     private final String privateSsh;
 
     /**
-     * The OpenSSH encoded public SSH key
+     * The OpenSSH-encoded public SSH key.
      */
     public final String publicSsh;
 
     /**
-     * Class instantiation to return generated SSH keys. Default type
+     * Creates SSH keys using the configured default type and size.
      */
     public HvSshKeys() {
         this(HvConfigurationService.DEFAULT_SSH_TYPE, 0);
     }
 
     /**
-     * Class instantiation to return generated SSH keys
+     * Creates SSH keys of the specified type and size.
      *
      * @param type
-     *      The type of ssh key to generate. Can be "rsa" or "ed25519" only.
-     *      Generated RSA keys are 4096 bit only
+     *     The SSH key type to generate: {@code rsa}, {@code ec}, or
+     *     {@code ed25519}.
+     *
+     * @param keyBits
+     *     The key size in bits. This parameter applies to RSA and EC keys.
+     *
+     * @throws IllegalArgumentException
+     *     If the key type is not supported.
+     *
+     * @throws IllegalStateException
+     *     If key generation or serialization fails.
      */
     public HvSshKeys(final String type, final int keyBits) {
         final KeyPair keyPair;
@@ -204,7 +212,7 @@ public class HvSshKeys {
      * Returns the generated SSH public certificate
      *
      * @return
-     *    Return the public certificate in PEM format
+     *     The public key in OpenSSH format.
      */
      public String getPublic() {
          return publicSsh;
@@ -214,7 +222,7 @@ public class HvSshKeys {
      * Returns the generated SSH private key
      *
      * @return
-     *    Return the private key in OpenSSH's format
+     *     The private key in OpenSSH format.
      */
      public String getPrivate() {
          return privateSsh;

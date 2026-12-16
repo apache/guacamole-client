@@ -61,12 +61,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Client which retrieves records from Hashicorp Vault.
+ * Client which retrieves records from HashiCorp Vault.
  */
 public class HvClient implements AutoCloseable {
 
     /**
-     * Name of the Guacamole token to resolve on a Hashicorp Vault (secret path
+     * Name of the Guacamole token to resolve on a HashiCorp Vault (secret path
      * is set in the token modifier).
      */
     public static final String VAULT_TOKEN_PREFIX = "vault://";
@@ -427,25 +427,28 @@ public class HvClient implements AutoCloseable {
     }
 
     /**
-     * The LDAP session interface checks out sessions that then can not be
-     * used till they are checked in. In getTokens we have the problem that
-     * we don't have access to the tunnel ID and so can't identify it.
-     * Guacamole is also not guarenteed to generate a TunnelCloseEvent.
+     * The LDAP session interface checks out sessions that cannot be used again
+     * until they are checked in. During token resolution, the tunnel ID is not
+     * available, so the session cannot yet be associated with its tunnel.
+     * Guacamole is also not guaranteed to generate a {@link TunnelCloseEvent}.
      *
-     * So this function is fragile and relies on the fact that the TunnelConnectEvent
-     * will be running a few tens of milliseconds after the getTokens command to
-     * limit the risk of confusing two connections. There is still a small risk
-     * of error here.
+     * This method therefore relies on the {@link TunnelConnectEvent} arriving
+     * within a few tens of milliseconds after token resolution. This limits,
+     * but does not eliminate, the risk of associating a session with the wrong
+     * connection.
      *
      * @param tunnelId
-     *      The id of the tunnel of the ldap session. In a TunnelConnectEvent
-     *      this is the temporary id used when the session was checked out
+     *     The ID of the tunnel associated with the LDAP session. For a
+     *     {@link TunnelConnectEvent}, this is the temporary ID used when the
+     *     session was checked out.
      *
      * @param tunnelIdNew
-     *      The tunnel ID to store if we are treating a TunnelConnectEvent
+     *     The tunnel ID to store when processing a {@link TunnelConnectEvent},
+     *     or {@code null} when processing a {@link TunnelCloseEvent}.
      *
      * @return
-     *      Returns true if our client treats this element
+     *     {@code true} if this client handles the session; {@code false}
+     *     otherwise.
      */
     public Boolean treatLdapSession(final String tunnelId, @Nullable final String tunnelIdNew) {
         final LDAPSessionInfo session = ldapSessions.get(tunnelId);
@@ -477,14 +480,14 @@ public class HvClient implements AutoCloseable {
     }
 
     /**
-     * Parse a string of query parameters and return a Map of the key/value of
-     * the parameters for the valid query parameters
+     * Parses a query string and returns the key/value pairs for supported
+     * parameters.
      *
      * @param query
      *     The query string extracted from the end of the token
      *
      * @return
-     *     A Map the the query parameters extracted
+     *     A map of the supported query parameters extracted from the string.
      */
     private Map<String, String> parseQueryParam(final String query) {
         final Map<String, String> queryMap = new ConcurrentHashMap<>();
@@ -504,27 +507,26 @@ public class HvClient implements AutoCloseable {
     }
 
     /**
-     * Returns the value of the secret stored within OpenBao/Hashicorp Vault.
+     * Returns the value of the secret stored in OpenBao or HashiCorp Vault.
      *
      * @param notation
      *     The HV notation of the secret to retrieve.
      *
      * @param username
-     *     The connection username, that must be non null for SSH certificate
-     *     generation.
+     *     The connection username, which must be non-null to generate an SSH
+     *     certificate.
      *
      * @param key
-     *     A pseudo-unique key to use to store cached secrets, to keep secrets
-     *     associated with the same connection together, even if the vault token
-     *     itself is not unique.
+     *     A pseudo-unique cache key that keeps secrets for the same connection
+     *     together, even if the Vault token itself is not unique.
      *
      * @return
-     *     A Future which completes with the value of the secret represented by
-     *     the given HV notation, or null if there is no such secret.
+     *     A future that completes with the value of the secret represented by
+     *     the given Vault notation, or an empty string if no such secret exists.
      *
      * @throws GuacamoleException
-     *     If the requested secret cannot be retrieved or the HV notation
-     *     is invalid.
+     *     If the Vault notation is malformed. Retrieval failures are reported
+     *     through the returned future.
      */
     public CompletableFuture<String> getSecret(final String notation, final String username, final String key) throws GuacamoleException {
         final VaultNotation vaultNotation = parseNotation(notation);

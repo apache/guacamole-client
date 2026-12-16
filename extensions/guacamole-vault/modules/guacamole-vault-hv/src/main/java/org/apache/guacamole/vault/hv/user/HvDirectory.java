@@ -27,8 +27,7 @@ import org.apache.guacamole.net.auth.Directory;
 import org.apache.guacamole.net.auth.Identifiable;
 
 /**
- * A HV-specific version of DecoratingDirectory that exposes the underlying
- * directory for when it's needed.
+ * A Vault-specific directory decorator that exposes its underlying directory.
  */
 public abstract class HvDirectory<T extends Identifiable>
         extends DelegatingDirectory<T> {
@@ -44,8 +43,7 @@ public abstract class HvDirectory<T extends Identifiable>
     }
 
     /**
-     * Returns the underlying directory that this DecoratingDirectory is
-     * delegating to.
+     * Returns the directory to which this decorator delegates.
      *
      * @return
      *    The underlying directory.
@@ -67,6 +65,18 @@ public abstract class HvDirectory<T extends Identifiable>
      */
     protected abstract T wrap(T object);
 
+    /**
+     * Returns the wrapped object with the given identifier.
+     *
+     * @param identifier
+     *     The identifier of the object to retrieve.
+     *
+     * @return
+     *     The wrapped object, or {@code null} if no matching object exists.
+     *
+     * @throws GuacamoleException
+     *     If the underlying directory cannot retrieve the object.
+     */
     @Override
     public T get(final String identifier) throws GuacamoleException {
 
@@ -75,6 +85,19 @@ public abstract class HvDirectory<T extends Identifiable>
 
     }
 
+    /**
+     * Returns the wrapped objects with the given identifiers, omitting any
+     * objects that do not exist.
+     *
+     * @param identifiers
+     *     The identifiers of the objects to retrieve.
+     *
+     * @return
+     *     The wrapped objects that exist in the underlying directory.
+     *
+     * @throws GuacamoleException
+     *     If the underlying directory cannot retrieve the objects.
+     */
     @Override
     public Collection<T> getAll(final Collection<String> identifiers)
             throws GuacamoleException {

@@ -36,16 +36,15 @@ import org.apache.guacamole.vault.secret.VaultSecretService;
 import org.apache.guacamole.vault.user.VaultDirectoryService;
 
 /**
- * Guice module which configures injections specific to OpenBao/Hashicorp Vault
- * support.
+ * Guice module that configures dependency injection for OpenBao and HashiCorp
+ * Vault support.
  */
 public class HvAuthenticationProviderModule
         extends VaultAuthenticationProviderModule {
 
     /**
-     * Creates a new HvAuthenticationProviderModule which
-     * configures dependency injection for the Hashicorp Vault
-     * authentication provider and related services.
+     * Creates a module that configures dependency injection for the HashiCorp
+     * Vault authentication provider and related services.
      *
      * @throws GuacamoleException
      *     If configuration details in guacamole.properties cannot be parsed.
