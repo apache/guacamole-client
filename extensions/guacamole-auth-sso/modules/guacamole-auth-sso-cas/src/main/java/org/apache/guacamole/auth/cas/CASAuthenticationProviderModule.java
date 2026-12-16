@@ -23,6 +23,7 @@ import com.google.inject.AbstractModule;
 import org.apache.guacamole.auth.cas.conf.CASEnvironment;
 import org.apache.guacamole.auth.cas.conf.ConfigurationService;
 import org.apache.guacamole.auth.cas.ticket.TicketValidationService;
+import org.apache.guacamole.auth.cas.ticket.ValidatedTicketCache;
 import org.apache.guacamole.environment.Environment;
 
 /**
@@ -39,6 +40,7 @@ public class CASAuthenticationProviderModule extends AbstractModule {
     protected void configure() {
         bind(ConfigurationService.class);
         bind(TicketValidationService.class);
+        bind(ValidatedTicketCache.class);
         
         bind(Environment.class).toInstance(environment);
         
