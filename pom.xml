@@ -50,6 +50,7 @@
         <jackson-annotations.version>2.22</jackson-annotations.version>
         <jackson-databind.version>2.22.1</jackson-databind.version>
         <jersey.version>2.48</jersey.version>
+        <jsr305.version>3.0.2</jsr305.version>
         <junit.version>5.14.4</junit.version>
         <junit4.version>4.13.2</junit4.version>
         <logback.version>1.3.16</logback.version>
@@ -370,6 +371,13 @@
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
                 <version>${guava.version}</version>
+            </dependency>
+
+            <!-- JSR-305 annotations (@Nonnull, etc.) -->
+            <dependency>
+                <groupId>com.google.code.findbugs</groupId>
+                <artifactId>jsr305</artifactId>
+                <version>${jsr305.version}</version>
             </dependency>
 
             <!-- Guice dependency injection -->
