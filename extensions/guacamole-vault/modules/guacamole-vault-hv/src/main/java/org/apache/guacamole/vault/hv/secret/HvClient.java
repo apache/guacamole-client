@@ -72,6 +72,80 @@ public class HvClient implements AutoCloseable {
     public static final String VAULT_TOKEN_PREFIX = "vault://";
 
     /**
+     * Name temporary entry in the ldap sessions for session being constructed
+     */
+    public static final String VAULT_LDAP_SESSION = "checkin";
+
+    /**
+     * Map of valid query parameter keys and valid values of these keys in vault
+     * token query parameters
+     */
+    public static final Map<String, String[]> VAULT_QUERY_PARAMS = Map.of(
+            HvSshKeys.VAULT_SSH_KEY_TYPE, new String[] {HvSshKeys.RSA, HvSshKeys.EC, HvSshKeys.ED25519},
+            HvSshKeys.VAULT_SSH_KEY_BITS, new String[] {"256", "384", "521", "2048", "4096"});
+
+    /**
+     * The path prefix for the path-help REST API in the Vault
+     */
+    private static final String VAULT_PATH_HELP = "/sys/internal/ui/mounts/";
+
+    /**
+     * Logger for this class.
+     */
+    private static final Logger logger = LoggerFactory.getLogger(HvClient.class);
+
+    /**
+     * Counter used to give renewal threads distinct names.
+     */
+    private static final AtomicInteger VAULT_RENEWAL_THREAD_ID = new AtomicInteger();
+
+    /**
+     * Lock protecting access to the shared Vault renewal scheduler.
+     */
+    private static final Object VAULT_RENEWAL_SCHEDULER_LOCK = new Object();
+
+    /**
+     * Shared scheduler for token renewal across all Vault clients.
+     */
+    private static ThreadPoolTaskScheduler vaultRenewalScheduler;
+
+    /**
+     * ObjectMapper for this class.
+     */
+    private final ObjectMapper objectMapper;
+
+    /**
+     * All in-flight HTTP requests to Vault, it prevents multiple queries
+     * on the same path.
+     */
+    private final ConcurrentMap<String, CompletableFuture<JsonNode>> inFlightRequests = new ConcurrentHashMap<>();
+
+    /**
+     * Cache of secrets recently fetched
+     */
+    private final Cache<String, JsonNode> cache;
+
+    /**
+     * Vault template that will be used with all of the mount paths
+     */
+    private final VaultTemplate vaultTemplate;
+
+    /**
+     * Session manager responsible for renewing this client's Vault token.
+     */
+    private final TtlAwareSessionManager sessionManager;
+
+    /**
+     * A HashMap of the checked out LDAP Sessions
+     */
+    private final Map<String, LDAPSessionInfo> ldapSessions = new ConcurrentHashMap<>();
+
+    /**
+     * The HV configuration associated with this client instance.
+     */
+    private final VaultInfo vaultInfo;
+
+    /**
      * Parsed components of a Vault secret notation.
      */
     static final class VaultNotation {
@@ -86,6 +160,39 @@ public class HvClient implements AutoCloseable {
             this.query = query;
         }
 
+    }
+
+    /**
+     * Contains information about the checked out LDAP sessions
+     */
+    private static final class LDAPSessionInfo {
+        /** Stores the check-in path of an active ldap-session */
+        private final String checkInPath;
+        /** Stores the service account username of the checked out account */
+        private final String username;
+        /** Is true if the TunnelConnectEvent has been detected */
+        private final boolean initialized;
+        /** The date the account was checked-out, allowing automatic check-in after 2h */
+        private final Instant created;
+
+        private LDAPSessionInfo(final String checkInPath, final String username) {
+            this.checkInPath = checkInPath;
+            this.username = username;
+            this.initialized = false;
+            this.created = Instant.now();
+        }
+
+        private LDAPSessionInfo(final String checkInPath, final String username, final boolean initialized) {
+            this.checkInPath = checkInPath;
+            this.username = username;
+            this.initialized = initialized;
+            this.created = Instant.now();
+        }
+
+        private String getCheckInPath() { return checkInPath; }
+        private String getUsername() { return username; }
+        private boolean isInitialized() { return initialized; }
+        private Instant getCreated() { return created; }
     }
 
     /**
@@ -125,41 +232,6 @@ public class HvClient implements AutoCloseable {
         final String query = queryStart < 0 ? "" : notation.substring(queryStart + 1);
         return new VaultNotation(path, secret, query);
     }
-
-    /**
-     * The path prefix for the path-help REST API in the Vault
-     */
-    private static final String VAULT_PATH_HELP = "/sys/internal/ui/mounts/";
-
-    /**
-     * Name temporary entry in the ldap sessions for session being constructed
-     */
-    public static final String VAULT_LDAP_SESSION = "checkin";
-
-    /**
-     * Map of valid query parameter keys and valid values of these keys in vault
-     * token query parameters
-     */
-    public static final Map<String, String[]> VAULT_QUERY_PARAMS = Map.of(
-            HvSshKeys.VAULT_SSH_KEY_TYPE, new String[] {HvSshKeys.RSA, HvSshKeys.EC, HvSshKeys.ED25519},
-            HvSshKeys.VAULT_SSH_KEY_BITS, new String[] {"256", "384", "521", "2048", "4096"});
-
-    /**
-     * Logger for this class.
-     */
-    private static final Logger logger = LoggerFactory.getLogger(HvClient.class);
-
-    /**
-     * Counter used to give renewal threads distinct names.
-     */
-    private static final AtomicInteger VAULT_RENEWAL_THREAD_ID = new AtomicInteger();
-
-    private static final Object VAULT_RENEWAL_SCHEDULER_LOCK = new Object();
-
-    /**
-     * Shared scheduler for token renewal across all Vault clients.
-     */
-    private static ThreadPoolTaskScheduler vaultRenewalScheduler;
 
     /**
      * Creates the application-wide scheduler used by Vault clients.
@@ -213,40 +285,25 @@ public class HvClient implements AutoCloseable {
     }
 
     /**
-     * ObjectMapper for this class.
+     * Function to detect if the the token is in fact a readable file
+     * rather than a token string
+     *
+     * @param token
+     *     The string with the token returned from configService
+     *
+     * @return
+     *      True is the token is a readable file
      */
-    private final ObjectMapper objectMapper;
-
-    /**
-     * All in-flight HTTP requests to Vault, it prevents multiple queries
-     * on the same path.
-     */
-    private final ConcurrentMap<String, CompletableFuture<JsonNode>> inFlightRequests = new ConcurrentHashMap<>();
-
-    /**
-     * Cache of secrets recently fetched
-     */
-    private final Cache<String, JsonNode> cache;
-
-    /**
-     * Vault template that will be used with all of the mount paths
-     */
-    private final VaultTemplate vaultTemplate;
-
-    /**
-     * Session manager responsible for renewing this client's Vault token.
-     */
-    private final TtlAwareSessionManager sessionManager;
-
-    /**
-     * A HashMap of the checked out LDAP Sessions
-     */
-    private final Map<String, LDAPSessionInfo> ldapSessions = new ConcurrentHashMap<>();
-
-    /**
-     * The HV configuration associated with this client instance.
-     */
-    private final VaultInfo vaultInfo;
+    private static boolean isTokenReadableFile(final String token) {
+        try {
+            final Path path = Paths.get(token);
+            return Files.isRegularFile(path) && Files.isReadable(path);
+        }
+        catch (SecurityException e) {
+            // File not readbale, permission denied
+            return false;
+        }
+    }
 
     /**
      * Create a new HV client based around the provided HV configuration and
@@ -333,27 +390,6 @@ public class HvClient implements AutoCloseable {
     }
 
     /**
-     * Function to detect if the the token is in fact a readable file
-     * rather than a token string
-     *
-     * @param token
-     *     The string with the token returned from configService
-     *
-     * @return
-     *      True is the token is a readable file
-     */
-     private static boolean isTokenReadableFile(final String token) {
-         try {
-             final Path path = Paths.get(token);
-             return Files.isRegularFile(path) && Files.isReadable(path);
-        }
-        catch (SecurityException e) {
-            // File not readbale, permission denied
-            return false;
-        }
-     }
-
-    /**
      * Return the secret engine type and mount path using the internal Vault
      * path-help functionality, no need for access to /sys/mounts which might
      * be a security risk
@@ -391,39 +427,6 @@ public class HvClient implements AutoCloseable {
         cache.put(VAULT_PATH_HELP + path, map);
 
         return map;
-    }
-
-    /**
-     * Contains information about the checked out LDAP sessions
-     */
-    private static final class LDAPSessionInfo {
-        /** Stores the check-in path of an active ldap-session */
-        private final String checkInPath;
-        /** Stores the service account username of the checked out account */
-        private final String username;
-        /** Is true if the TunnelConnectEvent has been detected */
-        private final boolean initialized;
-        /** The date the account was checked-out, allowing automatic check-in after 2h */
-        private final Instant created;
-
-        private LDAPSessionInfo(final String checkInPath, final String username) {
-            this.checkInPath = checkInPath;
-            this.username = username;
-            this.initialized = false;
-            this.created = Instant.now();
-        }
-
-        private LDAPSessionInfo(final String checkInPath, final String username, final boolean initialized) {
-            this.checkInPath = checkInPath;
-            this.username = username;
-            this.initialized = initialized;
-            this.created = Instant.now();
-        }
-        
-        private String getCheckInPath() { return checkInPath; }
-        private String getUsername() { return username; }
-        private boolean isInitialized() { return initialized; }
-        private Instant getCreated() { return created; }
     }
 
     /**
@@ -477,33 +480,6 @@ public class HvClient implements AutoCloseable {
         else {
             return false;
         }
-    }
-
-    /**
-     * Parses a query string and returns the key/value pairs for supported
-     * parameters.
-     *
-     * @param query
-     *     The query string extracted from the end of the token
-     *
-     * @return
-     *     A map of the supported query parameters extracted from the string.
-     */
-    private Map<String, String> parseQueryParam(final String query) {
-        final Map<String, String> queryMap = new ConcurrentHashMap<>();
-        if (query != null && !query.isBlank()) {
-            for (final String pair : query.split("&")) {
-                final int idx = pair.indexOf('=');
-                final String key = idx > 0 ? pair.substring(0, idx) : pair;
-                final String val = idx > 0 && pair.length() > idx + 1 ? pair.substring(idx +1) : null;
-
-                VAULT_QUERY_PARAMS.forEach((k, v) -> {
-                    if (val != null && k.equals(key) && Arrays.asList(v).contains(val))
-                        queryMap.put(key, val);
-                });
-            }
-        }
-        return queryMap;
     }
 
     /**
@@ -624,6 +600,33 @@ public class HvClient implements AutoCloseable {
             throw new CompletionException(
                 new GuacamoleException("Vault query failed for " + path + ": " + errorMessage, cause));
         });
+    }
+
+    /**
+     * Parses a query string and returns the key/value pairs for supported
+     * parameters.
+     *
+     * @param query
+     *     The query string extracted from the end of the token
+     *
+     * @return
+     *     A map of the supported query parameters extracted from the string.
+     */
+    private Map<String, String> parseQueryParam(final String query) {
+        final Map<String, String> queryMap = new ConcurrentHashMap<>();
+        if (query != null && !query.isBlank()) {
+            for (final String pair : query.split("&")) {
+                final int idx = pair.indexOf('=');
+                final String key = idx > 0 ? pair.substring(0, idx) : pair;
+                final String val = idx > 0 && pair.length() > idx + 1 ? pair.substring(idx +1) : null;
+
+                VAULT_QUERY_PARAMS.forEach((k, v) -> {
+                    if (val != null && k.equals(key) && Arrays.asList(v).contains(val))
+                        queryMap.put(key, val);
+                });
+            }
+        }
+        return queryMap;
     }
 
     /**

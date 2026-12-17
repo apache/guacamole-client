@@ -127,6 +127,7 @@ public class HvConfigurationService extends VaultConfigurationService {
         @Override
         public String getName() { return "vault-password"; }
     };
+
     /**
      * The maximum time that the cached data is considered valid in ms.
      */

@@ -84,7 +84,6 @@ public class HvClientProvider {
      */
     private static boolean shuttingDown;
 
-
     /**
      * Creates a provider and initializes its shutdown state. Guice invokes this
      * constructor to make application-wide Vault clients available early, which
