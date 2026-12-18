@@ -419,28 +419,59 @@ public final class TtlAwareSessionManager implements SessionManager {
             throw new VaultException("Vault request failed: " + e.getMessage(), e);
         }
 
-        @SuppressWarnings("unchecked")
-        final Map<String, Object> data =
+        final Map<String, Object> responseBody =
                 Optional.ofNullable(response)
                         .map(ResponseEntity::getBody)
-                        .map(body -> body.get("data"))
-                        .filter(Map.class::isInstance)
-                        .map(Map.class::cast)
                         .orElseThrow(() ->
                                 new VaultException("Failed to lookup token: no response data")
                         );
 
-        final TokenInfo tokenInfo = parseTokenInfo(
-                data.get("ttl"),
-                data.get("renewable"),
-                "Failed to lookup token",
-                "TTL"
-        );
+        final TokenInfo tokenInfo = parseLookupTokenInfo(responseBody);
 
         logger.debug("Token lookup successful. TTL: {}, Renewable: {}",
                 tokenInfo.ttlSeconds, tokenInfo.renewable);
         return tokenInfo;
     }     
+
+    /**
+     * Parses token metadata from Vault's nested response or OpenBao's
+     * top-level lookup-self response.
+     *
+     * @param responseBody
+     *     The response body returned by the lookup-self endpoint.
+     *
+     * @return
+     *     The parsed token TTL and renewable status.
+     *
+     * @throws VaultException
+     *     If the TTL or renewable status is missing or invalid.
+     */
+    static TokenInfo parseLookupTokenInfo(final Map<String, Object> responseBody) {
+        final Object dataValue = responseBody.get("data");
+        final Map<?, ?> data = dataValue instanceof Map
+                ? (Map<?, ?>) dataValue : null;
+
+        final Object ttlValue;
+        if (data != null && data.containsKey("ttl")) {
+            ttlValue = data.get("ttl");
+        }
+        else if (data != null && data.containsKey("lease_duration")) {
+            ttlValue = data.get("lease_duration");
+        }
+        else if (responseBody.containsKey("lease_duration")) {
+            ttlValue = responseBody.get("lease_duration");
+        }
+        else {
+            ttlValue = responseBody.get("ttl");
+        }
+
+        final Object renewableValue = data != null && data.containsKey("renewable")
+                ? data.get("renewable")
+                : responseBody.get("renewable");
+
+        return parseTokenInfo(ttlValue, renewableValue,
+                "Failed to lookup token", "TTL");
+    }
 
     /**
      * Parses token lifetime and renewal metadata from a Vault response.

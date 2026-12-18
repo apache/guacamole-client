@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Delayed;
 import java.util.concurrent.ExecutionException;
@@ -86,6 +87,32 @@ public class TtlAwareSessionManagerTest {
     public void testPositiveTtl() {
         final TokenInfo tokenInfo = TtlAwareSessionManager.parseTokenInfo(
                 60, true, "Token lookup failed", "TTL");
+
+        assertEquals(60, tokenInfo.ttlSeconds);
+        assertTrue(tokenInfo.renewable);
+    }
+
+    @Test
+    public void testOpenBaoTopLevelLookupMetadata() {
+        final Map<String, Object> response = Map.of(
+                "data", Map.of("accessor", "test"),
+                "lease_duration", 0,
+                "renewable", false);
+
+        final TokenInfo tokenInfo =
+                TtlAwareSessionManager.parseLookupTokenInfo(response);
+
+        assertEquals(0, tokenInfo.ttlSeconds);
+        assertFalse(tokenInfo.renewable);
+    }
+
+    @Test
+    public void testVaultNestedLookupMetadata() {
+        final Map<String, Object> response = Map.of(
+                "data", Map.of("ttl", 60, "renewable", true));
+
+        final TokenInfo tokenInfo =
+                TtlAwareSessionManager.parseLookupTokenInfo(response);
 
         assertEquals(60, tokenInfo.ttlSeconds);
         assertTrue(tokenInfo.renewable);
