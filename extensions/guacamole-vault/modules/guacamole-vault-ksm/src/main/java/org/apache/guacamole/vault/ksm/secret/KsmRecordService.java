@@ -34,8 +34,14 @@ import com.keepersecurity.secretsManager.core.PamHostnames;
 import com.keepersecurity.secretsManager.core.Password;
 import com.keepersecurity.secretsManager.core.SecretsManager;
 import com.keepersecurity.secretsManager.core.Text;
+import com.keepersecurity.secretsManager.core.Url;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 import java.util.function.Function;
@@ -590,6 +596,239 @@ public class KsmRecordService {
             return CompletableFuture.completedFuture(getSingleStringValue(hiddenField.getValue()));
 
         return CompletableFuture.completedFuture(null);
+
+    }
+
+    /**
+     * A custom field of a record that has a usable value, along with its
+     * original (non-normalized) label.
+     */
+    private static class CustomField {
+
+        /**
+         * The label of the custom field, exactly as it appears in the record.
+         */
+        final String label;
+
+        /**
+         * The single-line string value of the custom field.
+         */
+        final String value;
+
+        /**
+         * Creates a new CustomField having the given label and value.
+         *
+         * @param label
+         *     The label of the custom field.
+         *
+         * @param value
+         *     The value of the custom field.
+         */
+        CustomField(String label, String value) {
+            this.label = label;
+            this.value = value;
+        }
+
+    }
+
+    /**
+     * Returns whether the given string contains a line break.
+     *
+     * @param value
+     *     The string to test.
+     *
+     * @return
+     *     true if the given string contains a carriage return or line feed,
+     *     false otherwise.
+     */
+    private static boolean isMultiline(String value) {
+        return value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0;
+    }
+
+    /**
+     * Returns the single string value of the given custom field, if the field
+     * is of a type that holds a simple string secret (text, hidden, URL, or
+     * password fields). Fields of any other type, fields that do not have
+     * exactly one non-empty value, and fields whose value spans multiple
+     * lines have no usable value.
+     *
+     * @param field
+     *     The custom field to retrieve the value of.
+     *
+     * @return
+     *     The single non-empty, single-line string value of the field, or
+     *     null if the field is of an unsupported type, does not have exactly
+     *     one non-empty value, or has a value containing a line break.
+     */
+    private String getCustomFieldValue(KeeperRecordField field) {
+
+        String value = null;
+
+        if (field instanceof Text)
+            value = getSingleStringValue(((Text) field).getValue());
+
+        else if (field instanceof HiddenField)
+            value = getSingleStringValue(((HiddenField) field).getValue());
+
+        else if (field instanceof Url)
+            value = getSingleStringValue(((Url) field).getValue());
+
+        else if (field instanceof Password)
+            value = getSingleStringValue(((Password) field).getValue());
+
+        // Multi-line values cannot be represented in line-based formats
+        if (value != null && isMultiline(value))
+            return null;
+
+        return value;
+
+    }
+
+    /**
+     * Converts the label of a custom field into a form that can be used within
+     * the name of a parameter token, which may contain only letters, digits,
+     * and underscores. All runs of any other characters are replaced with a
+     * single underscore, leading and trailing underscores are removed, and
+     * the result is converted to upper case. For example, "Employee ID"
+     * becomes "EMPLOYEE_ID".
+     *
+     * @param label
+     *     The label of the custom field. This may be null.
+     *
+     * @return
+     *     The token-safe form of the label, or null if the label is null or
+     *     contains no letters or digits that can be represented in a token
+     *     name.
+     */
+    public static String normalizeCustomFieldLabel(String label) {
+
+        if (label == null)
+            return null;
+
+        String normalized = label.replaceAll("[^A-Za-z0-9]+", "_")
+                .replaceAll("^_+|_+$", "")
+                .toUpperCase(Locale.ROOT);
+
+        return normalized.isEmpty() ? null : normalized;
+
+    }
+
+    /**
+     * Returns the usable custom fields of the given record, keyed by the
+     * normalized form of each field's label (see
+     * {@link #normalizeCustomFieldLabel(String)}). Only fields that hold a
+     * single-line string value (text, hidden, URL, and password fields) are
+     * included. Standard (non-custom) fields are not included, as they do not
+     * have labels.
+     *
+     * If multiple custom fields have labels with the same normalized form, none
+     * of those fields are included, as it would be ambiguous which field is
+     * being referenced.
+     *
+     * @param record
+     *     The record to retrieve the custom fields from.
+     *
+     * @return
+     *     A map of normalized custom field label to custom field. The map will
+     *     be empty if the record has no usable custom fields.
+     */
+    private Map<String, CustomField> getCustomFields(KeeperRecord record) {
+
+        Map<String, CustomField> values = new LinkedHashMap<>();
+
+        KeeperRecordData data = record.getData();
+        List<KeeperRecordField> custom = data.getCustom();
+        if (custom == null)
+            return values;
+
+        // Normalized labels that have been seen more than once
+        Set<String> seen = new HashSet<>();
+        Set<String> ambiguous = new HashSet<>();
+
+        for (KeeperRecordField field : custom) {
+
+            String label = normalizeCustomFieldLabel(field.getLabel());
+            if (label == null)
+                continue;
+
+            // Note any label that is used by more than one field, whether or
+            // not those fields have usable values
+            if (!seen.add(label)) {
+                ambiguous.add(label);
+                continue;
+            }
+
+            String value = getCustomFieldValue(field);
+            if (value != null)
+                values.put(label, new CustomField(field.getLabel(), value));
+
+        }
+
+        values.keySet().removeAll(ambiguous);
+        return values;
+
+    }
+
+    /**
+     * Returns the values of the custom fields of the given record, keyed by
+     * the normalized form of each field's label (see
+     * {@link #normalizeCustomFieldLabel(String)}). Only fields that hold a
+     * single-line string value (text, hidden, URL, and password fields) are
+     * included. If multiple custom fields have labels with the same
+     * normalized form, none of those fields are included.
+     *
+     * @param record
+     *     The record to retrieve the custom field values from.
+     *
+     * @return
+     *     A map of normalized custom field label to field value. The map will
+     *     be empty if the record has no usable custom fields.
+     */
+    public Map<String, String> getCustomFieldValues(KeeperRecord record) {
+
+        Map<String, String> values = new LinkedHashMap<>();
+        for (Map.Entry<String, CustomField> entry : getCustomFields(record).entrySet())
+            values.put(entry.getKey(), entry.getValue().value);
+
+        return values;
+
+    }
+
+    /**
+     * Returns all usable custom fields of the given record as a single block
+     * of text, having one "label=value" line for each field, in the order the
+     * fields appear within the record. The label is the original label of
+     * the field, and the value is everything following the first "=", with no
+     * escaping. The same fields are included as by
+     * {@link #getCustomFieldValues(KeeperRecord)}, except that fields whose
+     * label contains "=" or a line break are omitted, as such labels cannot be
+     * represented in this format.
+     *
+     * @param record
+     *     The record to retrieve the custom fields from.
+     *
+     * @return
+     *     The "label=value" lines, separated by line feeds, or null if the
+     *     record has no usable custom fields.
+     */
+    public String getCustomFieldsText(KeeperRecord record) {
+
+        StringBuilder text = new StringBuilder();
+
+        for (CustomField field : getCustomFields(record).values()) {
+
+            String label = field.label.trim();
+            if (label.isEmpty() || label.indexOf('=') >= 0 || isMultiline(label))
+                continue;
+
+            if (text.length() > 0)
+                text.append('\n');
+
+            text.append(label).append('=').append(field.value);
+
+        }
+
+        return text.length() > 0 ? text.toString() : null;
 
     }
 
