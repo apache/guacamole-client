@@ -222,8 +222,8 @@ public class HvSecretService implements VaultSecretService {
         // session of another due to timing issues. The ssh certificates of tokens
         // from vault-token-mapping.yml must have an explicit username associated
         // with it
-        final String username = config.getParameter("username");
-        final String guacUsername = userContext.self().getIdentifier();
+        final String username = config.getParameter("username") == null ? "" : config.getParameter("username");
+        final String guacUsername = userContext.self().getIdentifier() == null ? "" : userContext.self().getIdentifier();
         final String finalName = prepareToken(name.replaceFirst(":(LOWER|UPPER|OPTIONAL)$", ""),
                 userContext, config, new TokenFilter());
         final HvClient.VaultNotation notation = HvClient.parseNotation(finalName);
