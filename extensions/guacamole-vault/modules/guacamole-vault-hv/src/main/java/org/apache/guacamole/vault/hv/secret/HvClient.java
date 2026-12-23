@@ -457,14 +457,20 @@ public class HvClient implements AutoCloseable {
         final LDAPSessionInfo session = ldapSessions.get(tunnelId);
         if (session != null) {
             if (tunnelIdNew != null) {
-                logger.debug("Storing connection ID: {}", tunnelIdNew);
                 ldapSessions.put(tunnelIdNew, new LDAPSessionInfo(session.getCheckInPath(), session.getUsername(), true));
+                logger.debug("Stored connection ID: {}", tunnelIdNew);
             }
             else if (session.isInitialized()) {
-                // FIXME : We don't always receive the TunnelCloseEvent
-                // So this checkin function only kinda works
-                logger.debug("Removing stored LDAP session: {}", tunnelId);
-                vaultTemplate.write(session.getCheckInPath(), Map.of("service_account_names", session.getUsername()));
+                // Run check-in asynchronously to avoid blocking tunnel close event
+                final LDAPSessionInfo sessionCopy = session;
+                getVaultRenewalScheduler().execute(() -> {
+                    try {
+                        vaultTemplate.write(sessionCopy.getCheckInPath(), Map.of("service_account_names", sessionCopy.getUsername()));
+                        logger.debug("LDAP check-in succeeded for tunnel {}", tunnelId);
+                    } catch (Exception e) {
+                        logger.error("LDAP check-in failed for tunnel {}: {}", tunnelId, e.getMessage(), e);
+                    }
+                });
             }
             ldapSessions.remove(tunnelId);
 
