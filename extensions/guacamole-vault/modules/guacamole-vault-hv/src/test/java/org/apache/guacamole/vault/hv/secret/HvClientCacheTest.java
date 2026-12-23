@@ -30,8 +30,10 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apache.guacamole.GuacamoleException;
 import org.apache.guacamole.vault.hv.conf.HvConfigurationService;
 import org.junit.After;
@@ -39,6 +41,8 @@ import org.junit.Before;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -54,9 +58,12 @@ public class HvClientCacheTest {
             + "\"ttl\":3600,\"renewable\":false,\"policies\":[\"default\"]}}";
 
     private final AtomicInteger secretRequestCount = new AtomicInteger();
+    private final AtomicInteger ldapServiceTtl = new AtomicInteger(1);
+    private final AtomicInteger ldapLeaseDuration = new AtomicInteger(1);
     private final CopyOnWriteArrayList<String> requestPaths = new CopyOnWriteArrayList<>();
     private final CountDownLatch requestReceived = new CountDownLatch(1);
     private final CountDownLatch allowResponse = new CountDownLatch(1);
+    private final AtomicReference<String> checkoutRequest = new AtomicReference<>();
 
     private HttpServer server;
     private ExecutorService serverExecutor;
@@ -88,8 +95,17 @@ public class HvClientCacheTest {
                 }
             }
 
-            final String responseBody = "/v1/auth/token/lookup-self".equals(requestPath)
-                    ? TOKEN_LOOKUP_RESPONSE : VAULT_RESPONSE;
+            final String responseBody;
+            if ("/v1/auth/token/lookup-self".equals(requestPath))
+                responseBody = TOKEN_LOOKUP_RESPONSE;
+            else if ("/v1/ldap/library/accounts/check-out".equals(requestPath)) {
+                checkoutRequest.set(new String(exchange.getRequestBody().readAllBytes(),
+                        StandardCharsets.UTF_8));
+                responseBody = "{\"lease_duration\":" + ldapLeaseDuration.get()
+                        + ",\"data\":{\"service_account_name\":\"service-user\"}}";
+            }
+            else
+                responseBody = VAULT_RESPONSE;
             final byte[] response = responseBody.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, response.length);
@@ -119,6 +135,11 @@ public class HvClientCacheTest {
                     @Override
                     public int getVaultCacheLifetime() {
                         return DEFAULT_CACHE_LIFETIME;
+                    }
+
+                    @Override
+                    public int getVaultLdapServiceTTL() {
+                        return ldapServiceTtl.get();
                     }
                 };
 
@@ -188,9 +209,97 @@ public class HvClientCacheTest {
                 1, secretRequestCount.get());
     }
 
+    /**
+     * Verify the requested TTL is sent to Vault and each granted TTL governs
+     * session cleanup.
+     *
+     * @throws Exception
+     *     If the lookup or cleanup fails.
+     */
+    @Test
+    public void testLdapServiceTtl() throws Exception {
+        client.engine = new ObjectMapper().createObjectNode()
+                .put("type", "ldap").put("path", "ldap/");
+        ldapServiceTtl.set(60);
+        assertEquals("service-user", client.getSecret(
+                "vault://ldap/library/accounts/username", "user", "ldap-key")
+                .get(5, TimeUnit.SECONDS));
+        assertEquals("60s", new ObjectMapper().readTree(checkoutRequest.get())
+                .get("ttl").asText());
+
+        assertTrue(client.treatLdapSession(HvClient.VAULT_LDAP_SESSION, "tunnel"));
+        Thread.sleep(1100);
+        ldapLeaseDuration.set(30);
+        assertEquals("service-user", client.getSecret(
+                "vault://ldap/library/accounts/username", "user", "second-ldap-key")
+                .get(5, TimeUnit.SECONDS));
+        assertTrue(client.treatLdapSession(HvClient.VAULT_LDAP_SESSION, "other-tunnel"));
+        assertFalse(client.treatLdapSession("tunnel", "third-tunnel"));
+        assertTrue(client.treatLdapSession("other-tunnel", "third-tunnel"));
+    }
+
+    /**
+     * Verify tunnel association does not reset the granted lease lifetime.
+     *
+     * @throws Exception
+     *     If a lookup or session update fails.
+     */
+    @Test
+    public void testLdapAssociationPreservesCheckoutTime() throws Exception {
+        client.engine = new ObjectMapper().createObjectNode()
+                .put("type", "ldap").put("path", "ldap/");
+        client.getSecret("vault://ldap/library/accounts/username", "user", "first-key")
+                .get(5, TimeUnit.SECONDS);
+        Thread.sleep(1100);
+        assertTrue(client.treatLdapSession(HvClient.VAULT_LDAP_SESSION, "tunnel"));
+        assertFalse(client.treatLdapSession("tunnel", "other-tunnel"));
+    }
+
+    /**
+     * Verify an invalid lease duration fails the checkout.
+     *
+     * @throws Exception
+     *     If test setup fails.
+     */
+    @Test
+    public void testInvalidLdapLeaseDuration() throws Exception {
+        client.engine = new ObjectMapper().createObjectNode()
+                .put("type", "ldap").put("path", "ldap/");
+        for (int ttl : new int[] {0, -1}) {
+            ldapLeaseDuration.set(ttl);
+            final ExecutionException error = assertThrows(ExecutionException.class, () -> client.getSecret(
+                    "vault://ldap/library/accounts/username", "user", "key-" + ttl)
+                    .get(5, TimeUnit.SECONDS));
+            assertTrue(error.getCause().getMessage().contains("no positive lease duration"));
+            assertFalse(client.treatLdapSession(HvClient.VAULT_LDAP_SESSION, "tunnel"));
+        }
+    }
+
+    /**
+     * Verify each LDAP checkout reads the current configured TTL.
+     *
+     * @throws Exception
+     *     If a lookup fails.
+     */
+    @Test
+    public void testLdapServiceTtlIsReadForEachCheckout() throws Exception {
+        client.engine = new ObjectMapper().createObjectNode()
+                .put("type", "ldap").put("path", "ldap/");
+        client.getSecret("vault://ldap/library/accounts/username", "user", "first-key")
+                .get(5, TimeUnit.SECONDS);
+        assertEquals("1s", new ObjectMapper().readTree(checkoutRequest.get())
+                .get("ttl").asText());
+
+        ldapServiceTtl.set(2);
+        client.getSecret("vault://ldap/library/accounts/username", "user", "second-key")
+                .get(5, TimeUnit.SECONDS);
+        assertEquals("2s", new ObjectMapper().readTree(checkoutRequest.get())
+                .get("ttl").asText());
+    }
+
     private static class TestHvClient extends HvClient {
 
-        private final JsonNode engine = new ObjectMapper().createObjectNode()
+        private JsonNode engine = new ObjectMapper().createObjectNode()
                 .put("type", "kv_1")
                 .put("path", "secret/");
 

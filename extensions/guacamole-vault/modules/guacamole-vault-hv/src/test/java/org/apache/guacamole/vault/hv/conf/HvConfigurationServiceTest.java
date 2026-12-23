@@ -19,18 +19,63 @@
 package org.apache.guacamole.vault.hv.conf;
 
 import java.net.URI;
+import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.Map;
+import org.apache.guacamole.GuacamoleException;
+import org.apache.guacamole.environment.Environment;
+import org.apache.guacamole.properties.GuacamoleProperty;
 import org.apache.guacamole.vault.hv.conf.HvConfigurationService.VaultInfo;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertThrows;
 
 /**
  * Tests identity semantics for Vault configurations.
  */
 public class HvConfigurationServiceTest {
+
+    /**
+     * Verify the LDAP TTL property, default, and validation.
+     *
+     * @throws Exception
+     *     If the configuration cannot be read.
+     */
+    @Test
+    public void testLdapServiceTtl() throws Exception {
+        assertEquals(7200, configurationWithLdapTtl(null).getVaultLdapServiceTTL());
+        final HvConfigurationService configured = configurationWithLdapTtl("123");
+        assertEquals(123, configured.getVaultLdapServiceTTL());
+        assertEquals(123, configured.new VaultInfo(null, null, null, null)
+                .getVaultLdapServiceTTL());
+        assertThrows(GuacamoleException.class,
+                () -> configurationWithLdapTtl("0").getVaultLdapServiceTTL());
+        assertThrows(GuacamoleException.class,
+                () -> configurationWithLdapTtl("-1").getVaultLdapServiceTTL());
+        assertThrows(GuacamoleException.class,
+                () -> configurationWithLdapTtl("invalid").getVaultLdapServiceTTL());
+    }
+
+    private HvConfigurationService configurationWithLdapTtl(final String value)
+            throws ReflectiveOperationException {
+        final Environment environment = (Environment) Proxy.newProxyInstance(
+                Environment.class.getClassLoader(), new Class<?>[] { Environment.class },
+                (proxy, method, args) -> {
+                    if (!"getProperty".equals(method.getName()) || args.length != 2)
+                        throw new AssertionError("Unexpected environment call: " + method);
+                    final GuacamoleProperty<?> property = (GuacamoleProperty<?>) args[0];
+                    assertEquals("vault-ldap-service-ttl", property.getName());
+                    return value == null ? args[1] : property.parseValue(value);
+                });
+        final HvConfigurationService service = new HvConfigurationService();
+        final Field field = HvConfigurationService.class.getDeclaredField("environment");
+        field.setAccessible(true);
+        field.set(service, environment);
+        return service;
+    }
 
     /**
      * Verify token-authenticated configurations are identified by URI and token.

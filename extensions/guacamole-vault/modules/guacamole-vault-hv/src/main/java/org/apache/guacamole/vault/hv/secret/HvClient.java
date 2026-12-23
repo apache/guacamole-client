@@ -172,27 +172,34 @@ public class HvClient implements AutoCloseable {
         private final String username;
         /** Is true if the TunnelConnectEvent has been detected */
         private final boolean initialized;
-        /** The date the account was checked-out, allowing automatic check-in after 2h */
+        /** The date the account was checked out. */
         private final Instant created;
+        /** The lifetime granted by Vault, in seconds. */
+        private final long ttl;
 
-        private LDAPSessionInfo(final String checkInPath, final String username) {
+        private LDAPSessionInfo(final String checkInPath, final String username,
+                final Instant created, final long ttl) {
             this.checkInPath = checkInPath;
             this.username = username;
             this.initialized = false;
-            this.created = Instant.now();
+            this.created = created;
+            this.ttl = ttl;
         }
 
-        private LDAPSessionInfo(final String checkInPath, final String username, final boolean initialized) {
-            this.checkInPath = checkInPath;
-            this.username = username;
-            this.initialized = initialized;
-            this.created = Instant.now();
+        private LDAPSessionInfo(final LDAPSessionInfo session) {
+            this.checkInPath = session.checkInPath;
+            this.username = session.username;
+            this.initialized = true;
+            this.created = session.created;
+            this.ttl = session.ttl;
         }
 
         private String getCheckInPath() { return checkInPath; }
         private String getUsername() { return username; }
         private boolean isInitialized() { return initialized; }
-        private Instant getCreated() { return created; }
+        private boolean isExpired(final Instant now) {
+            return !now.isBefore(created.plusSeconds(ttl));
+        }
     }
 
     /**
@@ -457,7 +464,7 @@ public class HvClient implements AutoCloseable {
         final LDAPSessionInfo session = ldapSessions.get(tunnelId);
         if (session != null) {
             if (tunnelIdNew != null) {
-                ldapSessions.put(tunnelIdNew, new LDAPSessionInfo(session.getCheckInPath(), session.getUsername(), true));
+                ldapSessions.put(tunnelIdNew, new LDAPSessionInfo(session));
                 logger.debug("Stored connection ID: {}", tunnelIdNew);
             }
             else if (session.isInitialized()) {
@@ -474,12 +481,9 @@ public class HvClient implements AutoCloseable {
             }
             ldapSessions.remove(tunnelId);
 
-            // Do some clean up of the active LDAP sessions. If a session hasn't been
-            // checked in after 2 hours, just drop it from the hashMap. As the TTL of
-            // the vault is already 2 hours don't need to check it in. Don't really
-            // care if the value hangs around in our hashmap so don't need a dedicated
-            // task for this
-            ldapSessions.entrySet().removeIf(e -> Instant.now().isAfter(e.getValue().getCreated().plusSeconds(7200)));
+            // Vault checks in expired accounts, so remove their local entries.
+            final Instant now = Instant.now();
+            ldapSessions.entrySet().removeIf(e -> e.getValue().isExpired(now));
 
             return true;
         }
@@ -788,11 +792,18 @@ public class HvClient implements AutoCloseable {
      */
     private JsonNode getValueLDAP(final String mountPath, final String path) throws VaultException {
         final VaultResponse response;
+        final Instant checkoutStarted = Instant.now();
         if (path.startsWith("static") || path.startsWith("creds/")) {
             response = vaultTemplate.read(mountPath + path);
         }
         else if (path.startsWith("library/")) {
-            response = vaultTemplate.write(mountPath + path + "/check-out", Map.of("ttl", "2h"));
+            try {
+                response = vaultTemplate.write(mountPath + path + "/check-out",
+                        Map.of("ttl", vaultInfo.getVaultLdapServiceTTL() + "s"));
+            }
+            catch (GuacamoleException e) {
+                throw new VaultException("Error reading Vault LDAP service TTL", e);
+            }
         }
         else {
            throw new VaultException("Unknown LDAP type on path: " + mountPath + path);
@@ -804,12 +815,17 @@ public class HvClient implements AutoCloseable {
 
         final Map<String, Object> retval = response.getData();
         if (path.startsWith("library/")) {
+            final long ttl = response.getLeaseDuration();
+            if (ttl <= 0)
+                throw new VaultException("Vault LDAP checkout response has no positive lease duration");
+
             final String username = String.valueOf(retval.get("service_account_name"));
             retval.put("username", username);
 
             // Register a listener to check-in the account for a TunnelClose Event
             logger.info("Caching session : {}", username);
-            final LDAPSessionInfo info = new LDAPSessionInfo(mountPath + path + "/check-in", username);
+            final LDAPSessionInfo info = new LDAPSessionInfo(
+                    mountPath + path + "/check-in", username, checkoutStarted, ttl);
             ldapSessions.put(VAULT_LDAP_SESSION, info);
         }
 

@@ -60,6 +60,11 @@ public class HvConfigurationService extends VaultConfigurationService {
     public static final int DEFAULT_SSH_CONNECTION_TIMEOUT = 1800;
 
     /**
+     * The default requested LDAP service account checkout lifetime, in seconds.
+     */
+    public static final int DEFAULT_LDAP_SERVICE_TTL = 7200;
+
+    /**
      * The default Vault token renewal delay in milliseconds. Expiring tokens
      * will be renewed at least this long before expiration.
      */
@@ -166,6 +171,16 @@ public class HvConfigurationService extends VaultConfigurationService {
 
         @Override
         public String getName() { return "vault-ssh-connection-timeout"; }
+    };
+
+    /**
+     * The requested LDAP service account checkout lifetime, in seconds.
+     */
+    private static final IntegerGuacamoleProperty VAULT_LDAP_SERVICE_TTL =
+            new IntegerGuacamoleProperty() {
+
+        @Override
+        public String getName() { return "vault-ldap-service-ttl"; }
     };
 
     /**
@@ -355,6 +370,24 @@ public class HvConfigurationService extends VaultConfigurationService {
      */
     public int getSshConnectionTimeout() throws GuacamoleException {
         return environment.getProperty(VAULT_SSH_CONNECTION_TIMEOUT, DEFAULT_SSH_CONNECTION_TIMEOUT);
+    }
+
+    /**
+     * Returns the requested LDAP service account checkout lifetime, in seconds.
+     * Vault may grant a shorter lifetime. The {@code vault-ldap-service-ttl}
+     * property defaults to 7200 seconds and must be positive.
+     *
+     * @return
+     *     The requested checkout lifetime in seconds.
+     *
+     * @throws GuacamoleException
+     *     If the property cannot be parsed or is not positive.
+     */
+    public int getVaultLdapServiceTTL() throws GuacamoleException {
+        final int ttl = environment.getProperty(VAULT_LDAP_SERVICE_TTL, DEFAULT_LDAP_SERVICE_TTL);
+        if (ttl <= 0)
+            throw new GuacamoleException("vault-ldap-service-ttl must be positive");
+        return ttl;
     }
 
     /**
@@ -568,6 +601,20 @@ public class HvConfigurationService extends VaultConfigurationService {
          */
         public int getSshConnectionTimeout() throws GuacamoleException {
             return HvConfigurationService.this.getSshConnectionTimeout();
+        }
+
+        /**
+         * Returns the requested LDAP service account checkout lifetime, in
+         * seconds. Vault may grant a shorter lifetime.
+         *
+         * @return
+         *     The requested checkout lifetime in seconds.
+         *
+         * @throws GuacamoleException
+         *     If the property cannot be parsed or is not positive.
+         */
+        public int getVaultLdapServiceTTL() throws GuacamoleException {
+            return HvConfigurationService.this.getVaultLdapServiceTTL();
         }
 
         @Override
