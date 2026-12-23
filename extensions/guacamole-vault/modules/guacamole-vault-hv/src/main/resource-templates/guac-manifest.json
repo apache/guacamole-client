@@ -14,10 +14,5 @@
         "translations/en.json",
         "translations/es.json",
         "translations/fr.json"
-    ],
-    
-    "listeners" : [
-        "org.apache.guacamole.vault.hv.secret.HvTunnelEventListener"
     ]
-
 }

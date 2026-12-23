@@ -38,8 +38,6 @@ import org.apache.guacamole.net.auth.ConnectionGroup;
 import org.apache.guacamole.net.auth.Directory;
 import org.apache.guacamole.net.auth.User;
 import org.apache.guacamole.net.auth.UserContext;
-import org.apache.guacamole.net.event.TunnelCloseEvent;
-import org.apache.guacamole.net.event.TunnelConnectEvent;
 import org.apache.guacamole.vault.hv.conf.HvAttributeService;
 import org.apache.guacamole.vault.hv.conf.HvConfigurationService;
 import org.apache.guacamole.vault.hv.conf.HvConfigurationService.VaultInfo;
@@ -163,7 +161,7 @@ public class HvClientProvider {
 
     /**
      * Closes all cached Vault clients and shuts down their shared renewal
-     * scheduler. This is invoked when Guacamole signals application shutdown.
+     * scheduler. This is invoked when the authentication provider shuts down.
      */
     public static void shutdown() {
         final List<HvClient> clients;
@@ -380,34 +378,6 @@ public class HvClientProvider {
         }
 
         return clients;
-    }
-
-    /**
-     * Checks each cached client to find and update the LDAP session associated
-     * with the given tunnel event.
-     *
-     * @param event
-     *     A {@link TunnelConnectEvent} or {@link TunnelCloseEvent}.
-     */
-    public static void treatLdapSession(final Object event) {
-        if (event instanceof TunnelConnectEvent) {
-            final String tunnelId = ((TunnelConnectEvent) event).getTunnel().getUUID().toString();
-            for (final Map.Entry<VaultInfo, HvClient> entry : hvClientMap.entrySet()) {
-                final HvClient client = entry.getValue();
-                if (client.treatLdapSession(HvClient.VAULT_LDAP_SESSION, tunnelId)) {
-                    break;
-                }
-            }
-        }
-        else {
-            final String tunnelId = ((TunnelCloseEvent) event).getTunnel().getUUID().toString();
-            for (final Map.Entry<VaultInfo, HvClient> entry : hvClientMap.entrySet()) {
-                final HvClient client = entry.getValue();
-                if (client.treatLdapSession(tunnelId, null)) {
-                    break;
-                }
-            }
-        }
     }
 
     /**

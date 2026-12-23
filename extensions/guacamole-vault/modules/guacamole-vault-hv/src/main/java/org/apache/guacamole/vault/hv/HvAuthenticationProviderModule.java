@@ -29,7 +29,6 @@ import org.apache.guacamole.vault.hv.conf.HvConfigurationService;
 import org.apache.guacamole.vault.hv.secret.HvClient;
 import org.apache.guacamole.vault.hv.secret.HvClientProvider;
 import org.apache.guacamole.vault.hv.secret.HvSecretService;
-import org.apache.guacamole.vault.hv.secret.HvTunnelEventListener;
 import org.apache.guacamole.vault.hv.user.HvDirectoryService;
 import org.apache.guacamole.vault.hv.user.HvUser;
 import org.apache.guacamole.vault.secret.VaultSecretService;
@@ -78,8 +77,6 @@ public class HvAuthenticationProviderModule
                 .implement(HvUser.class, HvUser.class)
                 .build(HvUser.HvUserFactory.class));
 
-        // Static Injection of the Listener to get TunnelConnectEvent and TunnelCloseEvent
-        requestStaticInjection(HvTunnelEventListener.class);
     }
 
 }

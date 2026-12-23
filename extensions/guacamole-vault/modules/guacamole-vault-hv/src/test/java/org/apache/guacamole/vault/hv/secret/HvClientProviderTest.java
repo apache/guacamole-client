@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.guacamole.GuacamoleException;
 import org.apache.guacamole.net.auth.Connection;
 import org.apache.guacamole.net.auth.ConnectionGroup;
@@ -34,6 +35,7 @@ import org.apache.guacamole.net.auth.Directory;
 import org.apache.guacamole.net.auth.Identifiable;
 import org.apache.guacamole.net.auth.User;
 import org.apache.guacamole.net.auth.UserContext;
+import org.apache.guacamole.vault.hv.HvAuthenticationProvider;
 import org.apache.guacamole.vault.hv.conf.HvAttributeService;
 import org.apache.guacamole.vault.hv.conf.HvConfigurationService;
 import org.apache.guacamole.vault.hv.conf.HvConfigurationService.VaultInfo;
@@ -44,6 +46,7 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -54,6 +57,46 @@ public class HvClientProviderTest {
     @After
     public void shutDownVaultClients() {
         HvClientProvider.shutdown();
+    }
+
+    /**
+     * Verify authentication provider shutdown closes cached Vault clients.
+     *
+     * @throws GuacamoleException
+     *     If the provider or Vault client cannot be created.
+     */
+    @Test
+    public void testAuthenticationProviderShutdown() throws GuacamoleException {
+        final HvAuthenticationProvider authProvider = new HvAuthenticationProvider();
+        final AtomicInteger closes = new AtomicInteger();
+        final Map<String, String> attributes = new HashMap<>();
+        attributes.put(HvAttributeService.HV_URI_ATTRIBUTE, "https://vault.example");
+        attributes.put(HvAttributeService.HV_TOKEN_ATTRIBUTE, "test-token");
+        final ConnectionGroup group = createGroup(attributes, null);
+        final UserContext userContext = createUserContext(createDirectory(
+                Collections.singletonMap("group", group), new ArrayList<>()));
+        final HvClientProvider provider = new HvClientProvider(
+                createConfigurationService(), vaultInfo -> {
+                    try {
+                        return new TestHvClient(vaultInfo) {
+                            @Override
+                            public void close() {
+                                closes.incrementAndGet();
+                                super.close();
+                            }
+                        };
+                    }
+                    catch (GuacamoleException e) {
+                        throw new AssertionError("Could not create test Vault client", e);
+                    }
+                });
+
+        assertNotNull(provider.getConnectionGroupHvClient(userContext, createConnection("group")));
+        authProvider.shutdown();
+        authProvider.shutdown();
+        assertEquals(1, closes.get());
+        assertThrows(GuacamoleException.class,
+                () -> provider.getConnectionGroupHvClient(userContext, createConnection("group")));
     }
 
     /**

@@ -38,6 +38,7 @@ import org.apache.guacamole.net.auth.Connection;
 import org.apache.guacamole.net.auth.UserContext;
 import org.apache.guacamole.protocol.GuacamoleConfiguration;
 import org.apache.guacamole.token.TokenFilter;
+import org.apache.guacamole.vault.hv.user.HvConnectionScope;
 import org.apache.guacamole.vault.secret.VaultSecretService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -231,7 +232,7 @@ public class HvSecretService implements VaultSecretService {
                 username.length() + ":" + username + "-" +
                 HvClient.VAULT_TOKEN_PREFIX + notation.path;
 
-        return resolveSecret(clients, finalName, username, key);
+        return resolveSecret(clients, finalName, username, key, HvConnectionScope.current());
     }
 
     /**
@@ -263,7 +264,7 @@ public class HvSecretService implements VaultSecretService {
         final HvClient client = hvClientProvider.getAppHvClient();
         if (client != null) {
             return client.getSecret(name, "",
-                    HvClient.VAULT_TOKEN_PREFIX + notation.path);
+                    HvClient.VAULT_TOKEN_PREFIX + notation.path, null);
         }
         else {
             return CompletableFuture.completedFuture(null);
@@ -313,13 +314,18 @@ public class HvSecretService implements VaultSecretService {
             return tokens;
         }
 
+        if (config == null)
+            return tokens;
+
         // To keep the tokens for the same connection associated with each other in the
         // cache, for tokens that might create a confusion, we cache them with a shared
         // key
         final String key = UUID.randomUUID().toString();
+        final HvConnectionScope scope = HvConnectionScope.current();
 
         // Resolve any tokens in the username for use in possible ssh certificate
-        final String username = filter.filter(config.getParameter("username"));
+        final String configuredUsername = config.getParameter("username");
+        final String username = configuredUsername == null ? "" : filter.filter(configuredUsername);
 
         final Map<String, String> parameters = config.getParameters();
         for (final Map.Entry<String, String> entry : parameters.entrySet()) {
@@ -330,7 +336,7 @@ public class HvSecretService implements VaultSecretService {
                 final HvClient.VaultNotation vaultNotation = HvClient.parseNotation(finalName);
 
                 tokens.put(notation, resolveSecret(clients, finalName, username, key + 
-                        HvClient.VAULT_TOKEN_PREFIX + vaultNotation.path));
+                        HvClient.VAULT_TOKEN_PREFIX + vaultNotation.path, scope));
             }
         }
 
@@ -372,18 +378,21 @@ public class HvSecretService implements VaultSecretService {
      *     A pseudo-unique key used to cache secrets for the same connection,
      *     even if the Vault token itself is not unique.
      *
+     * @param scope
+     *     The connection attempt, or null outside connection setup.
+     *
      * @return
      *     A Future which completes with the value of the secret represented by
      *     the given HV notation, or null if there is no such secret.
      */
     private Future<String> resolveSecret(final List<HvClient> clients, final String finalName,
-            final String username, final String key) throws GuacamoleException {
+            final String username, final String key, final HvConnectionScope scope) throws GuacamoleException {
         if (clients.isEmpty()) {
             return CompletableFuture.<String>completedFuture(null);
         }
         CompletableFuture<String> secret;
         try {
-            secret = clients.get(0).getSecret(finalName, username, key);
+            secret = clients.get(0).getSecret(finalName, username, key, scope);
         }
         catch (GuacamoleException e) {
             secret = CompletableFuture.failedFuture(e);
@@ -397,7 +406,7 @@ public class HvSecretService implements VaultSecretService {
                 }
 
                 try {
-                    return client.getSecret(finalName, username, key);
+                    return client.getSecret(finalName, username, key, scope);
                 }
                 catch (GuacamoleException e) {
                     return CompletableFuture.<String>failedFuture(e);

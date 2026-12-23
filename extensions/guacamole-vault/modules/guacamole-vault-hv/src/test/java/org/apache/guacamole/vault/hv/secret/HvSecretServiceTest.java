@@ -35,6 +35,7 @@ import org.apache.guacamole.net.auth.UserContext;
 import org.apache.guacamole.protocol.GuacamoleConfiguration;
 import org.apache.guacamole.token.TokenFilter;
 import org.apache.guacamole.vault.hv.conf.HvConfigurationService;
+import org.apache.guacamole.vault.hv.user.HvConnectionScope;
 import org.junit.After;
 import org.junit.Test;
 
@@ -98,6 +99,36 @@ public class HvSecretServiceTest {
 
         assertTrue(service.getTokens(null, null, new GuacamoleConfiguration(),
                 new TokenFilter()).isEmpty());
+    }
+
+    /**
+     * Verify application-wide lookups do not use a connection scope.
+     *
+     * @throws Exception
+     *     If the lookup does not complete as expected.
+     */
+    @Test
+    public void testApplicationWideLookup() throws Exception {
+        final TestHvClient client = createClient(CompletableFuture.completedFuture("value"));
+        final HvSecretService service = createService(Collections.emptyList(), client);
+
+        assertEquals("value", service.getValue("vault://kv/item").get());
+        assertEquals(1, client.getCallCount());
+        assertNull(client.lastScope);
+    }
+
+    /**
+     * Verify groups without a configuration have no dynamic tokens.
+     *
+     * @throws Exception
+     *     If token retrieval fails.
+     */
+    @Test
+    public void testNoDynamicTokensWithoutConfiguration() throws Exception {
+        final TestHvClient client = createClient(CompletableFuture.completedFuture("unused"));
+        final HvSecretService service = createService(Collections.singletonList(client), null);
+        assertTrue(service.getTokens(null, null, null, new TokenFilter()).isEmpty());
+        assertEquals(0, client.getCallCount());
     }
 
     /**
@@ -228,6 +259,7 @@ public class HvSecretServiceTest {
 
         private final CompletableFuture<String> result;
         private int callCount;
+        private HvConnectionScope lastScope;
 
         TestHvClient(final HvConfigurationService.VaultInfo vaultInfo,
                 final CompletableFuture<String> result) throws GuacamoleException {
@@ -237,8 +269,9 @@ public class HvSecretServiceTest {
 
         @Override
         public CompletableFuture<String> getSecret(final String notation,
-                final String username, final String key) {
+                final String username, final String key, final HvConnectionScope scope) {
             callCount++;
+            lastScope = scope;
             return result;
         }
 

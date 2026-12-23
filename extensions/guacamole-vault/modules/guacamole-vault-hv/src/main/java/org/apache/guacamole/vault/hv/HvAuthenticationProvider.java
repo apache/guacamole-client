@@ -21,6 +21,7 @@ package org.apache.guacamole.vault.hv;
 
 import org.apache.guacamole.GuacamoleException;
 import org.apache.guacamole.vault.VaultAuthenticationProvider;
+import org.apache.guacamole.vault.hv.secret.HvClientProvider;
 
 /**
  * {@link VaultAuthenticationProvider} implementation which reads secrets from
@@ -48,5 +49,13 @@ public class HvAuthenticationProvider extends VaultAuthenticationProvider {
     @Override
     public String getIdentifier() {
         return "hashicorp-vault";
+    }
+
+    /**
+     * Closes cached Vault clients and their shared scheduler.
+     */
+    @Override
+    public void shutdown() {
+        HvClientProvider.shutdown();
     }
 }

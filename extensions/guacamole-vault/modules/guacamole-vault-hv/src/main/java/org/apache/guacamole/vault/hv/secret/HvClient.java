@@ -32,6 +32,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CompletableFuture;
@@ -39,9 +40,10 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.TimeUnit;
-import javax.annotation.Nullable;
+import java.util.concurrent.RejectedExecutionException;
 import org.apache.guacamole.GuacamoleException;
 import org.apache.guacamole.vault.hv.conf.HvConfigurationService.VaultInfo;
+import org.apache.guacamole.vault.hv.user.HvConnectionScope;
 import org.apache.guacamole.vault.hv.vault.FileTokenAuthentication;
 import org.apache.guacamole.vault.hv.vault.UsernamePasswordAuthentication;
 import org.apache.guacamole.vault.hv.vault.UsernamePasswordAuthenticationOptions;
@@ -70,11 +72,6 @@ public class HvClient implements AutoCloseable {
      * is set in the token modifier).
      */
     public static final String VAULT_TOKEN_PREFIX = "vault://";
-
-    /**
-     * Name temporary entry in the ldap sessions for session being constructed
-     */
-    public static final String VAULT_LDAP_SESSION = "checkin";
 
     /**
      * Map of valid query parameter keys and valid values of these keys in vault
@@ -118,12 +115,12 @@ public class HvClient implements AutoCloseable {
      * All in-flight HTTP requests to Vault, it prevents multiple queries
      * on the same path.
      */
-    private final ConcurrentMap<String, CompletableFuture<JsonNode>> inFlightRequests = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, SecretRequest> inFlightRequests = new ConcurrentHashMap<>();
 
     /**
      * Cache of secrets recently fetched
      */
-    private final Cache<String, JsonNode> cache;
+    private final Cache<String, SecretRecord> cache;
 
     /**
      * Vault template that will be used with all of the mount paths
@@ -134,11 +131,6 @@ public class HvClient implements AutoCloseable {
      * Session manager responsible for renewing this client's Vault token.
      */
     private final TtlAwareSessionManager sessionManager;
-
-    /**
-     * A HashMap of the checked out LDAP Sessions
-     */
-    private final Map<String, LDAPSessionInfo> ldapSessions = new ConcurrentHashMap<>();
 
     /**
      * The HV configuration associated with this client instance.
@@ -163,42 +155,48 @@ public class HvClient implements AutoCloseable {
     }
 
     /**
-     * Contains information about the checked out LDAP sessions
+     * A secret record and its LDAP checkout, if applicable.
      */
-    private static final class LDAPSessionInfo {
-        /** Stores the check-in path of an active ldap-session */
-        private final String checkInPath;
-        /** Stores the service account username of the checked out account */
+    public static final class SecretRecord {
+        private final JsonNode data;
+        private final HvConnectionScope.Checkout checkout;
+        private final String cacheKey;
         private final String username;
-        /** Is true if the TunnelConnectEvent has been detected */
-        private final boolean initialized;
-        /** The date the account was checked out. */
-        private final Instant created;
-        /** The lifetime granted by Vault, in seconds. */
-        private final long ttl;
 
-        private LDAPSessionInfo(final String checkInPath, final String username,
-                final Instant created, final long ttl) {
-            this.checkInPath = checkInPath;
+        private SecretRecord(final JsonNode data, final HvConnectionScope.Checkout checkout) {
+            this(data, checkout, null, null);
+        }
+
+        private SecretRecord(final JsonNode data, final HvConnectionScope.Checkout checkout,
+                final String cacheKey, final String username) {
+            this.data = data;
+            this.checkout = checkout;
+            this.cacheKey = cacheKey;
             this.username = username;
-            this.initialized = false;
-            this.created = created;
-            this.ttl = ttl;
         }
 
-        private LDAPSessionInfo(final LDAPSessionInfo session) {
-            this.checkInPath = session.checkInPath;
-            this.username = session.username;
-            this.initialized = true;
-            this.created = session.created;
-            this.ttl = session.ttl;
+        private boolean matches(final String key, final String user) {
+            return Objects.equals(cacheKey, key) && Objects.equals(username, user);
+        }
+    }
+
+    /**
+     * An in-flight request and the cache identity of its initiating lookup.
+     */
+    private static final class SecretRequest {
+        private final String cacheKey;
+        private final String username;
+        private final CompletableFuture<SecretRecord> response;
+
+        private SecretRequest(final String cacheKey, final String username,
+                final CompletableFuture<SecretRecord> response) {
+            this.cacheKey = cacheKey;
+            this.username = username;
+            this.response = response;
         }
 
-        private String getCheckInPath() { return checkInPath; }
-        private String getUsername() { return username; }
-        private boolean isInitialized() { return initialized; }
-        private boolean isExpired(final Instant now) {
-            return !now.isBefore(created.plusSeconds(ttl));
+        private boolean matches(final String key, final String user) {
+            return Objects.equals(cacheKey, key) && Objects.equals(username, user);
         }
     }
 
@@ -408,9 +406,9 @@ public class HvClient implements AutoCloseable {
      *     A Map with the secret engine type and its mount path
      */
     public JsonNode getSecretsEngine(final String path) {
-        final JsonNode cacheResponse = cache.getIfPresent(VAULT_PATH_HELP + path);
+        final SecretRecord cacheResponse = cache.getIfPresent(VAULT_PATH_HELP + path);
         if (cacheResponse != null) {
-            return cacheResponse;
+            return cacheResponse.data;
         }
 
         final VaultResponse response = vaultTemplate.read(VAULT_PATH_HELP + path);
@@ -431,65 +429,9 @@ public class HvClient implements AutoCloseable {
 
         final JsonNode map = objectMapper.valueToTree(Map.of("type", type,
                 "path", String.valueOf(data.get("path"))));
-        cache.put(VAULT_PATH_HELP + path, map);
+        cache.put(VAULT_PATH_HELP + path, new SecretRecord(map, null));
 
         return map;
-    }
-
-    /**
-     * The LDAP session interface checks out sessions that cannot be used again
-     * until they are checked in. During token resolution, the tunnel ID is not
-     * available, so the session cannot yet be associated with its tunnel.
-     * Guacamole is also not guaranteed to generate a {@link TunnelCloseEvent}.
-     *
-     * This method therefore relies on the {@link TunnelConnectEvent} arriving
-     * within a few tens of milliseconds after token resolution. This limits,
-     * but does not eliminate, the risk of associating a session with the wrong
-     * connection.
-     *
-     * @param tunnelId
-     *     The ID of the tunnel associated with the LDAP session. For a
-     *     {@link TunnelConnectEvent}, this is the temporary ID used when the
-     *     session was checked out.
-     *
-     * @param tunnelIdNew
-     *     The tunnel ID to store when processing a {@link TunnelConnectEvent},
-     *     or {@code null} when processing a {@link TunnelCloseEvent}.
-     *
-     * @return
-     *     {@code true} if this client handles the session; {@code false}
-     *     otherwise.
-     */
-    public Boolean treatLdapSession(final String tunnelId, @Nullable final String tunnelIdNew) {
-        final LDAPSessionInfo session = ldapSessions.get(tunnelId);
-        if (session != null) {
-            if (tunnelIdNew != null) {
-                ldapSessions.put(tunnelIdNew, new LDAPSessionInfo(session));
-                logger.debug("Stored connection ID: {}", tunnelIdNew);
-            }
-            else if (session.isInitialized()) {
-                // Run check-in asynchronously to avoid blocking tunnel close event
-                final LDAPSessionInfo sessionCopy = session;
-                getVaultRenewalScheduler().execute(() -> {
-                    try {
-                        vaultTemplate.write(sessionCopy.getCheckInPath(), Map.of("service_account_names", sessionCopy.getUsername()));
-                        logger.debug("LDAP check-in succeeded for tunnel {}", tunnelId);
-                    } catch (Exception e) {
-                        logger.error("LDAP check-in failed for tunnel {}: {}", tunnelId, e.getMessage(), e);
-                    }
-                });
-            }
-            ldapSessions.remove(tunnelId);
-
-            // Vault checks in expired accounts, so remove their local entries.
-            final Instant now = Instant.now();
-            ldapSessions.entrySet().removeIf(e -> e.getValue().isExpired(now));
-
-            return true;
-        }
-        else {
-            return false;
-        }
     }
 
     /**
@@ -506,6 +448,9 @@ public class HvClient implements AutoCloseable {
      *     A pseudo-unique cache key that keeps secrets for the same connection
      *     together, even if the Vault token itself is not unique.
      *
+     * @param scope
+     *     The connection attempt, or null outside connection setup.
+     *
      * @return
      *     A future that completes with the value of the secret represented by
      *     the given Vault notation, or an empty string if no such secret exists.
@@ -514,18 +459,23 @@ public class HvClient implements AutoCloseable {
      *     If the Vault notation is malformed. Retrieval failures are reported
      *     through the returned future.
      */
-    public CompletableFuture<String> getSecret(final String notation, final String username, final String key) throws GuacamoleException {
+    public CompletableFuture<String> getSecret(final String notation, final String username,
+            final String key, final HvConnectionScope scope) throws GuacamoleException {
         final VaultNotation vaultNotation = parseNotation(notation);
         final Map<String, String> queryMap = parseQueryParam(vaultNotation.query);
         final String path = vaultNotation.path;
         final String secret = vaultNotation.secret;
         final String cacheKey = queryMap.isEmpty() ? key : key + "?" + new TreeMap<>(queryMap);
-
-        final JsonNode cachedSecrets = cache.getIfPresent(cacheKey);
+        final String scopedKey = scope == null ? null : scope.key(path + "?" + new TreeMap<>(queryMap));
+        SecretRecord cachedSecrets = scopedKey == null ? null : scope.getRecord(this, scopedKey);
+        if (cachedSecrets != null && !cachedSecrets.checkout.isUsable())
+            throw new GuacamoleException("Vault LDAP checkout expired during connection setup");
+        if (cachedSecrets == null)
+            cachedSecrets = cache.getIfPresent(cacheKey);
 
         if (cachedSecrets != null) {
             logger.debug("Using cached data for token : {}", notation);
-            final JsonNode secretNode = cachedSecrets.get(secret);
+            final JsonNode secretNode = cachedSecrets.data.get(secret);
             if (secretNode == null) {
                 logger.warn("Could not find {}/{}", path, secret);
                 return CompletableFuture.completedFuture("");
@@ -543,61 +493,86 @@ public class HvClient implements AutoCloseable {
         final long cacheLifetime = cacheLifetimeTmp;
 
         // Cache miss, either get an existing in-flight request or create a new one
-        final CompletableFuture<JsonNode> futureResponse = inFlightRequests.computeIfAbsent(cacheKey, k -> {
-            return CompletableFuture.supplyAsync(() -> {
+        final String inFlightKey = scopedKey == null ? cacheKey : scopedKey;
+        final SecretRequest request = inFlightRequests.computeIfAbsent(inFlightKey, k -> {
+            final HvConnectionScope.Lookup lookup = new HvConnectionScope.Lookup();
+            final CompletableFuture<SecretRecord> response = CompletableFuture.supplyAsync(() -> {
                 final String type = getSecretsEngine(path).get("type").asText();
                 final String mountPath = getSecretsEngine(path).get("path").asText();
                 final String newpath = path.substring(mountPath.length());
                 logger.debug("Vault {}, {}, {}, {}, {}", type, mountPath, path, secret, queryMap.keySet());
 
-                final JsonNode jsonNode;
+                final SecretRecord record;
                 switch (type) {
                     case "ssh":
                         // Only the SSH engine takes query arguments at the moment
-                        jsonNode = getValueSSH(mountPath, newpath, username, queryMap);
+                        record = new SecretRecord(getValueSSH(mountPath, newpath, username, queryMap), null);
                         break;
                     case "ldap":
-                        jsonNode = getValueLDAP(mountPath, newpath);
+                        record = getValueLDAP(mountPath, newpath, scope, lookup);
                         break;
                     case "database":
-                        jsonNode = getValueDB(mountPath, newpath);
+                        record = new SecretRecord(getValueDB(mountPath, newpath), null);
                         break;
                     case "kv_1":
-                        jsonNode = getValueKV(mountPath, newpath, VaultKeyValueOperations.KeyValueBackend.KV_1);
+                        record = new SecretRecord(getValueKV(mountPath, newpath, VaultKeyValueOperations.KeyValueBackend.KV_1), null);
                         break;
                     case "kv_2":
-                        jsonNode = getValueKV(mountPath, newpath, VaultKeyValueOperations.KeyValueBackend.KV_2);
+                        record = new SecretRecord(getValueKV(mountPath, newpath, VaultKeyValueOperations.KeyValueBackend.KV_2), null);
                         break;
                     default:
                        throw new IllegalArgumentException("Unknown secret engine for the token: '" + type +"'");
                 }
-                return jsonNode;
+                return record.checkout == null
+                        ? new SecretRecord(record.data, null, cacheKey, username) : record;
             })
-            .orTimeout(cacheLifetime, TimeUnit.MILLISECONDS);
+            .orTimeout(cacheLifetime, TimeUnit.MILLISECONDS)
+            .whenComplete((record, ex) -> {
+                if (ex != null)
+                    lookup.fail();
+            });
+            return new SecretRequest(cacheKey, username, response);
         });
 
-        return futureResponse.whenComplete((jsonNode, ex) -> {
+        return request.response.whenComplete((record, ex) -> {
             // Put newly received JSON data into the cache
-            if (ex == null && jsonNode != null) {
+            if (ex == null && record != null) {
                 logger.debug("Putting data to cache : {}", notation);
-                cache.put(cacheKey, jsonNode);
+                if (record.checkout == null && record.matches(cacheKey, username))
+                    cache.put(cacheKey, record);
+                else if (record.checkout != null)
+                    scope.putRecord(this, scopedKey, record);
             }
 
             // Now that the cache is filled, this in-flight request is obsolete and 
             // must be removed
-            inFlightRequests.remove(cacheKey);
+            inFlightRequests.remove(inFlightKey, request);
 
-        }).thenApply(jsonNode -> {
+        }).<CompletableFuture<String>>handle((record, ex) -> {
             /*
              * Extract and return the secret
              */
-            final JsonNode secretNode = jsonNode.get(secret);
+            if ((ex != null && !request.matches(cacheKey, username))
+                    || (record != null && record.checkout == null
+                        && !record.matches(cacheKey, username))) {
+                try {
+                    return getSecret(notation, username, key, scope);
+                }
+                catch (GuacamoleException e) {
+                    return CompletableFuture.failedFuture(e);
+                }
+            }
+            if (ex != null)
+                return CompletableFuture.<String>failedFuture(ex);
+            if (record.checkout != null && !record.checkout.isUsable())
+                throw new CompletionException(new GuacamoleException("Vault LDAP checkout has expired"));
+            final JsonNode secretNode = record.data.get(secret);
             if (secretNode == null) {
                 logger.warn("Could not find {}/{}", path, secret);
-                return "";
+                return CompletableFuture.completedFuture("");
             }
-            return secretNode.asText();
-        }).exceptionally(e -> {
+            return CompletableFuture.completedFuture(secretNode.asText());
+        }).thenCompose(java.util.function.Function.identity()).exceptionally(e -> {
             // Make sure that the exception is a GuacamoleException
             final Throwable cause = e.getCause();
             final String errorMessage = (cause != null) ? cause.getMessage() : "Unknown error";
@@ -790,13 +765,16 @@ public class HvClient implements AutoCloseable {
      * @throws VaultException
      *     If the secrets cannot be retrieved from the Vault.
      */
-    private JsonNode getValueLDAP(final String mountPath, final String path) throws VaultException {
+    private SecretRecord getValueLDAP(final String mountPath, final String path,
+            final HvConnectionScope scope, final HvConnectionScope.Lookup lookup) throws VaultException {
         final VaultResponse response;
         final Instant checkoutStarted = Instant.now();
         if (path.startsWith("static") || path.startsWith("creds/")) {
             response = vaultTemplate.read(mountPath + path);
         }
         else if (path.startsWith("library/")) {
+            if (scope == null || !scope.isResolving())
+                throw new VaultException("Vault LDAP service accounts require a connection attempt");
             try {
                 response = vaultTemplate.write(mountPath + path + "/check-out",
                         Map.of("ttl", vaultInfo.getVaultLdapServiceTTL() + "s"));
@@ -814,22 +792,40 @@ public class HvClient implements AutoCloseable {
         }
 
         final Map<String, Object> retval = response.getData();
+        HvConnectionScope.Checkout checkout = null;
         if (path.startsWith("library/")) {
             final long ttl = response.getLeaseDuration();
             if (ttl <= 0)
                 throw new VaultException("Vault LDAP checkout response has no positive lease duration");
 
-            final String username = String.valueOf(retval.get("service_account_name"));
+            final Object account = retval.get("service_account_name");
+            if (!(account instanceof String) || ((String) account).isBlank())
+                throw new VaultException("Vault LDAP checkout response has no service account name");
+            final String username = (String) account;
             retval.put("username", username);
 
-            // Register a listener to check-in the account for a TunnelClose Event
-            logger.info("Caching session : {}", username);
-            final LDAPSessionInfo info = new LDAPSessionInfo(
-                    mountPath + path + "/check-in", username, checkoutStarted, ttl);
-            ldapSessions.put(VAULT_LDAP_SESSION, info);
+            checkout = new HvConnectionScope.Checkout(checkoutStarted.plusSeconds(ttl), () -> {
+                try {
+                    getVaultRenewalScheduler().execute(() -> {
+                        try {
+                            vaultTemplate.write(mountPath + path + "/check-in",
+                                    Map.of("service_account_names", username));
+                        }
+                        catch (VaultException e) {
+                            logger.error("LDAP check-in failed for service account {}: {}",
+                                    username, e.getMessage(), e);
+                        }
+                    });
+                }
+                catch (RejectedExecutionException e) {
+                    logger.error("Unable to schedule LDAP check-in for service account {}",
+                            username, e);
+                }
+            });
+            lookup.register(scope, checkout);
         }
 
-        return objectMapper.valueToTree(retval);
+        return new SecretRecord(objectMapper.valueToTree(retval), checkout);
     }
 
     /**

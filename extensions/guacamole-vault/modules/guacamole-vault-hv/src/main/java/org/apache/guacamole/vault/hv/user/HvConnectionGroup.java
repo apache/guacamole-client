@@ -20,9 +20,13 @@
 package org.apache.guacamole.vault.hv.user;
 
 import com.google.common.collect.Maps;
+import java.util.Collections;
 import java.util.Map;
+import org.apache.guacamole.GuacamoleException;
+import org.apache.guacamole.net.GuacamoleTunnel;
 import org.apache.guacamole.net.auth.ConnectionGroup;
 import org.apache.guacamole.net.auth.DelegatingConnectionGroup;
+import org.apache.guacamole.protocol.GuacamoleClientInformation;
 import org.apache.guacamole.vault.hv.conf.HvAttributeService;
 
 /**
@@ -50,6 +54,19 @@ public class HvConnectionGroup extends DelegatingConnectionGroup {
      */
     public ConnectionGroup getUnderlyingConnectionGroup() {
         return getDelegateConnectionGroup();
+    }
+
+    @Override
+    @Deprecated
+    public GuacamoleTunnel connect(final GuacamoleClientInformation info)
+            throws GuacamoleException {
+        return connect(info, Collections.emptyMap());
+    }
+
+    @Override
+    public GuacamoleTunnel connect(final GuacamoleClientInformation info,
+            final Map<String, String> tokens) throws GuacamoleException {
+        return HvConnectionScope.connect(() -> getDelegateConnectionGroup().connect(info, tokens));
     }
 
     @Override
