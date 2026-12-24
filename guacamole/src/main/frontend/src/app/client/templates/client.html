@@ -106,6 +106,13 @@
                     <div class="content">
                         <p class="description">{{'CLIENT.HELP_CLIPBOARD' | translate}}</p>
                         <guac-clipboard></guac-clipboard>
+
+                        <!-- Type the clipboard as key events instead of pasting -->
+                        <div class="paste-as-keystrokes" ng-if="focusedClient">
+                            <label><input id="paste-as-keystrokes" type="checkbox" ng-change="closeMenu()" ng-model="focusedClient.clientProperties.pasteAsKeystrokes">
+                                {{'CLIENT.NAME_PASTE_AS_KEYSTROKES' | translate}}</label>
+                            <p class="description">{{'CLIENT.HELP_PASTE_AS_KEYSTROKES' | translate}}</p>
+                        </div>
                     </div>
                 </div>
 

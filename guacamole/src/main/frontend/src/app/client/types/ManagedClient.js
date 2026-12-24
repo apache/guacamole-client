@@ -276,6 +276,14 @@ angular.module('client').factory('ManagedClient', ['$rootScope', '$injector',
         this.clientProperties = template.clientProperties || new ClientProperties();
 
         /**
+         * Whether text is currently being typed into the remote session as
+         * individual key events (see ManagedClient.typeText()).
+         *
+         * @type boolean
+         */
+        this.typingText = template.typingText || false;
+
+        /**
          * All editable arguments (connection parameters), stored by their
          * names. Arguments will only be present within this set if their
          * current values have been exposed by the server via an inbound "argv"
@@ -897,6 +905,162 @@ angular.module('client').factory('ManagedClient', ['$rootScope', '$injector',
             writer.sendBlob(data.data);
 
         }
+
+    };
+
+    /**
+     * The delay between each key event sent when typing text as individual
+     * key events, in milliseconds. Sending key events too quickly can cause
+     * some remote systems, particularly pre-login screens, to drop
+     * characters.
+     *
+     * @constant
+     * @type Number
+     */
+    const SIMULATED_KEY_INTERVAL = 20;
+
+    /**
+     * The keysyms of all modifier keys which may be held down locally when
+     * text is typed as individual key events. These keys are released
+     * remotely while the text is typed, as they would otherwise alter the
+     * typed characters.
+     *
+     * @constant
+     * @type Number[]
+     */
+    const MODIFIER_KEYSYMS = [
+        0xFFE1, 0xFFE2, // Left/right shift
+        0xFFE3, 0xFFE4, // Left/right ctrl
+        0xFFE7, 0xFFE8, // Left/right meta
+        0xFFE9, 0xFFEA, // Left/right alt
+        0xFFEB, 0xFFEC  // Left/right super/hyper
+    ];
+
+    /**
+     * Converts the given text to the sequence of X11 keysyms which would
+     * type that text. Line breaks are converted to the Return key and tabs to
+     * the Tab key. All other control characters are dropped.
+     *
+     * @param {String} text
+     *     The text to convert.
+     *
+     * @returns {Number[]}
+     *     The keysyms which, when pressed and released in order, will type
+     *     the given text.
+     */
+    ManagedClient.textToKeysyms = function textToKeysyms(text) {
+
+        const keysyms = [];
+
+        for (let i = 0; i < text.length; i++) {
+
+            const codepoint = text.codePointAt(i);
+
+            // Skip the second half of any surrogate pair
+            if (codepoint > 0xFFFF)
+                i++;
+
+            // CRLF counts as a single line break
+            if (codepoint === 0x0D && text.charAt(i + 1) === '\n')
+                continue;
+
+            // Line breaks and tabs
+            if (codepoint === 0x0A || codepoint === 0x0D)
+                keysyms.push(0xFF0D);
+            else if (codepoint === 0x09)
+                keysyms.push(0xFF09);
+
+            // Drop all other control characters
+            else if (codepoint < 0x20 || (codepoint >= 0x7F && codepoint < 0xA0))
+                continue;
+
+            // Latin-1 characters have keysyms equal to their codepoints,
+            // while all other characters use the Unicode keysym range
+            else
+                keysyms.push(codepoint < 0x100 ? codepoint : (0x01000000 | codepoint));
+
+        }
+
+        return keysyms;
+
+    };
+
+    /**
+     * Types the given text into the remote session by sending it as
+     * individual key presses and releases, as if it had been typed on the
+     * keyboard. This allows text to be entered where pasting is not possible,
+     * such as the Windows sign-in and password change screens. Any modifier
+     * keys currently held down locally are released remotely while the text
+     * is typed, and are pressed again afterwards if they are still held. The
+     * text is never logged.
+     *
+     * If text is already being typed for the given client, or the client is
+     * not connected, this function has no effect.
+     *
+     * @param {ManagedClient} managedClient
+     *     The ManagedClient instance associated with the active connection
+     *     into which the text should be typed.
+     *
+     * @param {String} text
+     *     The text to type.
+     *
+     * @param {Guacamole.Keyboard} keyboard
+     *     The local keyboard, used to determine which modifier keys are
+     *     currently held down.
+     */
+    ManagedClient.typeText = function typeText(managedClient, text, keyboard) {
+
+        const client = managedClient.client;
+
+        // Do nothing if not connected or if text is already being typed
+        if (managedClient.clientState.connectionState !== ManagedClientState.ConnectionState.CONNECTED
+                || managedClient.typingText)
+            return;
+
+        // Nothing to do if the text cannot be typed
+        const keysyms = ManagedClient.textToKeysyms(text);
+        if (!keysyms.length)
+            return;
+
+        // Build the full sequence of key events: first release held
+        // modifiers, then press and release each key in order
+        const heldModifiers = MODIFIER_KEYSYMS.filter((keysym) => keyboard.pressed[keysym]);
+        const events = heldModifiers.map((keysym) => ({ pressed : 0, keysym : keysym }));
+        keysyms.forEach((keysym) => {
+            events.push({ pressed : 1, keysym : keysym });
+            events.push({ pressed : 0, keysym : keysym });
+        });
+
+        let index = 0;
+        managedClient.typingText = true;
+
+        const sendNextEvent = function sendNextEvent() {
+
+            // Stop if the connection was lost while typing
+            if (managedClient.clientState.connectionState !== ManagedClientState.ConnectionState.CONNECTED) {
+                managedClient.typingText = false;
+                return;
+            }
+
+            // Send the next event, if any
+            if (index < events.length) {
+                const event = events[index++];
+                client.sendKeyEvent(event.pressed, event.keysym);
+                $window.setTimeout(sendNextEvent, SIMULATED_KEY_INTERVAL);
+                return;
+            }
+
+            // Press any modifiers which are still held locally
+            heldModifiers.forEach((keysym) => {
+                if (keyboard.pressed[keysym])
+                    client.sendKeyEvent(1, keysym);
+            });
+
+            managedClient.typingText = false;
+
+        };
+
+        sendNextEvent();
 
     };
 
