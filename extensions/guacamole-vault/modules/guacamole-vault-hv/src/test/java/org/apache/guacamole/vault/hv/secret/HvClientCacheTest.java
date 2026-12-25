@@ -89,6 +89,7 @@ public class HvClientCacheTest {
     private final CountDownLatch requestReceived = new CountDownLatch(1);
     private final CountDownLatch allowResponse = new CountDownLatch(1);
     private final AtomicReference<String> checkoutRequest = new AtomicReference<>();
+    private final AtomicReference<JsonNode> sshRequest = new AtomicReference<>();
 
     private HttpServer server;
     private ExecutorService serverExecutor;
@@ -128,6 +129,11 @@ public class HvClientCacheTest {
             final String responseBody;
             if ("/v1/auth/token/lookup-self".equals(requestPath))
                 responseBody = TOKEN_LOOKUP_RESPONSE;
+            else if ("/v1/ssh/issue/role".equals(requestPath)) {
+                sshRequest.set(new ObjectMapper().readTree(exchange.getRequestBody()));
+                responseBody = "{\"data\":{\"signed_key\":\"certificate\","
+                        + "\"private_key\":\"private\"}}";
+            }
             else if ("/v1/ldap/library/accounts/check-out".equals(requestPath)) {
                 checkoutRequest.set(new String(exchange.getRequestBody().readAllBytes(),
                         StandardCharsets.UTF_8));
@@ -190,6 +196,16 @@ public class HvClientCacheTest {
                     public int getVaultLdapServiceTTL() {
                         return ldapServiceTtl.get();
                     }
+
+                    @Override
+                    public String getSshType() {
+                        return HvSshKeys.EC;
+                    }
+
+                    @Override
+                    public int getSshConnectionTimeout() {
+                        return DEFAULT_SSH_CONNECTION_TIMEOUT;
+                    }
                 };
 
         final HvConfigurationService.VaultInfo vaultInfo =
@@ -197,6 +213,43 @@ public class HvClientCacheTest {
                         URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/"),
                         "test-token", null, null);
         client = new TestHvClient(vaultInfo);
+    }
+
+    /**
+     * Verify supported sizes reach Vault and incompatible sizes use the
+     * selected type's default, including when the type is configured.
+     *
+     * @throws Exception
+     *     If the Vault request fails.
+     */
+    @Test
+    public void testSshQueryParameters() throws Exception {
+        client.engine = new ObjectMapper().createObjectNode()
+                .put("type", "ssh").put("path", "ssh/");
+
+        assertEquals("private", client.getSecret(
+                "vault://ssh/issue/role/private_key?key_bits=384&key_type=ec",
+                "user", "valid", null).get(5, TimeUnit.SECONDS));
+        assertEquals("ec", sshRequest.get().get("key_type").asText());
+        assertEquals("384", sshRequest.get().get("key_bits").asText());
+
+        assertEquals("private", client.getSecret(
+                "vault://ssh/issue/role/private_key?key_type=rsa&key_bits=384",
+                "user", "invalid", null).get(5, TimeUnit.SECONDS));
+        assertEquals("rsa", sshRequest.get().get("key_type").asText());
+        assertEquals("4096", sshRequest.get().get("key_bits").asText());
+
+        assertEquals("private", client.getSecret(
+                "vault://ssh/issue/role/private_key?key_type=rsa&key_bits=3072",
+                "user", "rsa-3072", null).get(5, TimeUnit.SECONDS));
+        assertEquals("rsa", sshRequest.get().get("key_type").asText());
+        assertEquals("3072", sshRequest.get().get("key_bits").asText());
+
+        assertEquals("private", client.getSecret(
+                "vault://ssh/issue/role/private_key?key_bits=521",
+                "user", "default", null).get(5, TimeUnit.SECONDS));
+        assertEquals("ec", sshRequest.get().get("key_type").asText());
+        assertEquals("521", sshRequest.get().get("key_bits").asText());
     }
 
     @After

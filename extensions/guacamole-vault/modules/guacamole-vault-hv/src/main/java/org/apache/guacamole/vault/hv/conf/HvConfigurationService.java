@@ -354,7 +354,7 @@ public class HvConfigurationService extends VaultConfigurationService {
     public String getSshType() throws GuacamoleException {
         final String type = environment.getProperty(VAULT_SSH_TYPE, DEFAULT_SSH_TYPE);
         if (! HvSshKeys.RSA.equals(type) && ! HvSshKeys.ED25519.equals(type) && ! HvSshKeys.EC.equals(type)) {
-            throw new GuacamoleException("Only ssh certificate types 'rsa' (4096 or 2048-bit), 'ec' (256, 384 or 521-bit) and 'ed25519' are supported");
+            throw new GuacamoleException("Only ssh certificate types 'rsa' (2048, 3072 or 4096-bit), 'ec' (256, 384 or 521-bit) and 'ed25519' are supported");
         }
         return type;
     }

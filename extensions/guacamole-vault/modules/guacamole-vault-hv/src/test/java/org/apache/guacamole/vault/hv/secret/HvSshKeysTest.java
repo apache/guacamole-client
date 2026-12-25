@@ -38,6 +38,7 @@ public class HvSshKeysTest {
     @Test
     public void testRsaKeySizes() {
         assertRsaKeySize(2048);
+        assertRsaKeySize(3072);
         assertRsaKeySize(4096);
     }
 

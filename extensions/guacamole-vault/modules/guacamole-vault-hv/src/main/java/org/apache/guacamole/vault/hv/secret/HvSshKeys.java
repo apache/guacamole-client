@@ -186,7 +186,10 @@ public class HvSshKeys {
     }
 
     /**
-     * Generate a 4096-bit RSA key-pair
+     * Generate an RSA key-pair, defaulting to 4096 bits for unsupported sizes.
+     *
+     * @param keyBits
+     *      The requested key size in bits.
      *
      * @return
      *      A java.security.KeyPair containing the RSA key pair
@@ -198,8 +201,7 @@ public class HvSshKeys {
         try {
             final KeyPairGenerator keyPairGenerator =
                     SecurityUtils.getKeyPairGenerator("RSA");
-            // Only support 2048 and 4096 bit RSA
-            keyPairGenerator.initialize(keyBits == 2048 ? 2048 : 4096);
+            keyPairGenerator.initialize(keyBits == 2048 || keyBits == 3072 ? keyBits : 4096);
             return keyPairGenerator.generateKeyPair();
         }
         catch (GeneralSecurityException e) {

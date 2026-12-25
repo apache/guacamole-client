@@ -30,9 +30,12 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CompletableFuture;
@@ -74,12 +77,14 @@ public class HvClient implements AutoCloseable {
     public static final String VAULT_TOKEN_PREFIX = "vault://";
 
     /**
-     * Map of valid query parameter keys and valid values of these keys in vault
-     * token query parameters
+     * Supported top-level parameters, their values, and the additional
+     * parameters and values permitted by each value.
      */
-    public static final Map<String, String[]> VAULT_QUERY_PARAMS = Map.of(
-            HvSshKeys.VAULT_SSH_KEY_TYPE, new String[] {HvSshKeys.RSA, HvSshKeys.EC, HvSshKeys.ED25519},
-            HvSshKeys.VAULT_SSH_KEY_BITS, new String[] {"256", "384", "521", "2048", "4096"});
+    public static final Map<String, Map<String, Map<String, Set<String>>>> VAULT_QUERY_PARAMS = Map.of(
+            HvSshKeys.VAULT_SSH_KEY_TYPE, Map.of(
+                    HvSshKeys.RSA, Map.of(HvSshKeys.VAULT_SSH_KEY_BITS, Set.of("2048", "3072", "4096")),
+                    HvSshKeys.EC, Map.of(HvSshKeys.VAULT_SSH_KEY_BITS, Set.of("256", "384", "521")),
+                    HvSshKeys.ED25519, Map.of()));
 
     /**
      * The path prefix for the path-help REST API in the Vault
@@ -462,7 +467,8 @@ public class HvClient implements AutoCloseable {
     public CompletableFuture<String> getSecret(final String notation, final String username,
             final String key, final HvConnectionScope scope) throws GuacamoleException {
         final VaultNotation vaultNotation = parseNotation(notation);
-        final Map<String, String> queryMap = parseQueryParam(vaultNotation.query);
+        final Map<String, String> queryMap = parseQueryParam(vaultNotation.query,
+                VAULT_QUERY_PARAMS, Map.of(HvSshKeys.VAULT_SSH_KEY_TYPE, vaultInfo::getSshType));
         final String path = vaultNotation.path;
         final String secret = vaultNotation.secret;
         final String cacheKey = queryMap.isEmpty() ? key : key + "?" + new TreeMap<>(queryMap);
@@ -588,30 +594,94 @@ public class HvClient implements AutoCloseable {
     }
 
     /**
-     * Parses a query string and returns the key/value pairs for supported
-     * parameters.
+     * A lazily evaluated default value for a query parameter.
+     */
+    @FunctionalInterface
+    interface QueryParameterDefault {
+        String get() throws GuacamoleException;
+    }
+
+    /**
+     * Parses supported query parameters and their dependent parameters.
+     * Defaults select a branch without adding the parent to the result.
      *
      * @param query
      *     The query string extracted from the end of the token
      *
+     * @param parameters
+     *     The supported parameters, values, and dependent parameters.
+     *
+     * @param defaults
+     *     Default values for parent parameters, evaluated only when needed.
+     *
      * @return
      *     A map of the supported query parameters extracted from the string.
+     *
+     * @throws GuacamoleException
+     *     If a required default cannot be obtained.
      */
-    private Map<String, String> parseQueryParam(final String query) {
-        final Map<String, String> queryMap = new ConcurrentHashMap<>();
+    static Map<String, String> parseQueryParam(final String query,
+            final Map<String, Map<String, Map<String, Set<String>>>> parameters,
+            final Map<String, QueryParameterDefault> defaults) throws GuacamoleException {
+        final Map<String, List<String>> supplied = new HashMap<>();
         if (query != null && !query.isBlank()) {
             for (final String pair : query.split("&")) {
                 final int idx = pair.indexOf('=');
                 final String key = idx > 0 ? pair.substring(0, idx) : pair;
-                final String val = idx > 0 && pair.length() > idx + 1 ? pair.substring(idx +1) : null;
+                final String value = idx > 0 ? pair.substring(idx + 1) : "";
+                supplied.computeIfAbsent(key, k -> new ArrayList<>()).add(value);
+            }
+        }
 
-                VAULT_QUERY_PARAMS.forEach((k, v) -> {
-                    if (val != null && k.equals(key) && Arrays.asList(v).contains(val))
-                        queryMap.put(key, val);
-                });
+        final Map<String, String> queryMap = new HashMap<>();
+        final Map<String, Set<String>> allowed = new HashMap<>();
+        for (final Map.Entry<String, Map<String, Map<String, Set<String>>>> parameter
+                : parameters.entrySet()) {
+            final String key = parameter.getKey();
+            final Map<String, Map<String, Set<String>>> values = parameter.getValue();
+            allowed.put(key, values.keySet());
+            String value = lastValidValue(supplied.get(key), values.keySet());
+            if (value != null)
+                queryMap.put(key, value);
+            else if (defaults.containsKey(key) && values.values().stream()
+                    .anyMatch(children -> children.keySet().stream().anyMatch(supplied::containsKey)))
+                value = defaults.get(key).get();
+
+            final Map<String, Set<String>> children = value == null ? null : values.get(value);
+            if (children != null)
+                allowed.putAll(children);
+        }
+
+        for (final Map.Entry<String, List<String>> parameter : supplied.entrySet()) {
+            final String key = parameter.getKey();
+            final Set<String> valid = allowed.get(key);
+            if (valid == null) {
+                logger.warn("Ignoring unsupported Vault token query parameter: {}", key);
+                continue;
+            }
+
+            for (final String value : parameter.getValue()) {
+                if (valid.contains(value))
+                    queryMap.put(key, value);
+                else
+                    logger.warn("Ignoring unsupported value for Vault token query parameter: {}", key);
             }
         }
         return queryMap;
+    }
+
+    /**
+     * Returns the last supported value supplied for a parameter.
+     */
+    private static String lastValidValue(final List<String> supplied, final Set<String> valid) {
+        String result = null;
+        if (supplied != null) {
+            for (final String value : supplied) {
+                if (valid.contains(value))
+                    result = value;
+            }
+        }
+        return result;
     }
 
     /**
