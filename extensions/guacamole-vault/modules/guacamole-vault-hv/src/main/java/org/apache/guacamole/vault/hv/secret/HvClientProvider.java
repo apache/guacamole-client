@@ -1,0 +1,401 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+package org.apache.guacamole.vault.hv.secret;
+
+import com.google.inject.Inject;
+import com.google.inject.Singleton;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import javax.annotation.Nonnull;
+import org.apache.guacamole.GuacamoleException;
+import org.apache.guacamole.net.auth.Attributes;
+import org.apache.guacamole.net.auth.Connectable;
+import org.apache.guacamole.net.auth.Connection;
+import org.apache.guacamole.net.auth.ConnectionGroup;
+import org.apache.guacamole.net.auth.Directory;
+import org.apache.guacamole.net.auth.User;
+import org.apache.guacamole.net.auth.UserContext;
+import org.apache.guacamole.vault.hv.conf.HvAttributeService;
+import org.apache.guacamole.vault.hv.conf.HvConfigurationService;
+import org.apache.guacamole.vault.hv.conf.VaultInfo;
+import org.apache.guacamole.vault.hv.user.HvDirectory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Provides a client for a particular OpenBao or HashiCorp Vault configuration.
+ */
+@Singleton
+public class HvClientProvider {
+
+    /**
+     * Logger for this class.
+     */
+    private static final Logger logger = LoggerFactory.getLogger(HvClientProvider.class);
+
+    /**
+     * Service for retrieving configuration information.
+     */
+    private final HvConfigurationService confService;
+
+    /**
+     * Factory for creating HV client instances.
+     */
+    private final HvClientFactory hvClientFactory;
+
+    /**
+     * A map of HV VaultInfo configurations to associated HV client instances.
+     * A distinct HV client will exist for every VaultInfo.
+     */
+    private static final ConcurrentMap<VaultInfo, HvClient> hvClientMap = new ConcurrentHashMap<>();
+
+    /**
+     * Lock protecting client creation against application shutdown.
+     */
+    private static final Object hvClientMapLock = new Object();
+
+    /**
+     * Whether application shutdown has begun.
+     */
+    private static boolean shuttingDown;
+
+    /**
+     * Creates a provider and initializes its shutdown state. Guice invokes this
+     * constructor to make application-wide Vault clients available early, which
+     * allows token renewal to begin before tokens expire.
+     *
+     * @param confService
+     *      Service for retrieving configuration information
+     *
+     * @param hvClientFactory
+     *      Factory for creating HV client instances
+     */
+    @Inject
+    public HvClientProvider(final HvConfigurationService confService,
+                            final HvClientFactory hvClientFactory) {
+        this.confService = confService;
+        this.hvClientFactory = hvClientFactory;
+        synchronized (hvClientMapLock) {
+            shuttingDown = false;
+        }
+    }
+
+    /**
+     * Create and return a HV client for the provided HV config if not already
+     * present in the client map, otherwise return the existing client entry.
+     *
+     * @param vaultInfo
+     *     The Vault configuration information associated with this instance.
+     *     If an associated entry does not already exist, it will be created using
+     *     this configuration.
+     *
+     * @return
+     *     A HV client for the provided HV configuration if not already present in
+     *     the client map, otherwise the existing client entry.
+     *
+     * @throws GuacamoleException
+     *     If an error occurs while creating the HV client.
+     */
+    private HvClient getHvClient(final VaultInfo vaultInfo)
+            throws GuacamoleException {
+        if (vaultInfo.isVaultInfoInvalid()) {
+            return null;
+        }
+
+        synchronized (hvClientMapLock) {
+            if (shuttingDown) {
+                throw new GuacamoleException("Vault client provider is shutting down");
+            }
+
+            // If a client already exists for the provided config, use it.
+            final HvClient existingClient = hvClientMap.get(vaultInfo);
+            if (existingClient != null) {
+                return existingClient;
+            }
+        }
+
+        // Create the client outside the lock, as construction may contact Vault.
+        final HvClient newClient = hvClientFactory.create(vaultInfo);
+        final HvClient prevClient;
+        synchronized (hvClientMapLock) {
+            if (shuttingDown) {
+                newClient.close();
+                HvClient.shutdownVaultRenewalScheduler();
+                throw new GuacamoleException("Vault client provider is shutting down");
+            }
+
+            prevClient = hvClientMap.putIfAbsent(vaultInfo, newClient);
+        }
+
+        if (prevClient != null) {
+            // Avoid leaking renewal work from a client that lost the race.
+            newClient.close();
+            return prevClient;
+        }
+
+        return newClient;
+    }
+
+    /**
+     * Closes all cached Vault clients and shuts down their shared renewal
+     * scheduler. This is invoked when the authentication provider shuts down.
+     */
+    public static void shutdown() {
+        final List<HvClient> clients;
+        synchronized (hvClientMapLock) {
+            if (shuttingDown) {
+                return;
+            }
+
+            shuttingDown = true;
+            clients = new ArrayList<>(hvClientMap.values());
+            hvClientMap.clear();
+        }
+
+        for (final HvClient client : clients) {
+            client.close();
+        }
+
+        HvClient.shutdownVaultRenewalScheduler();
+    }
+
+    /**
+     * Returns the application-wide HVClient if one exists, else null.
+     *
+     * @return
+     *     The client associated with the application-wide configuration in
+     *     {@code guacamole.properties}, or {@code null} if no valid configuration
+     *     is present.
+     *
+     * @throws GuacamoleException
+     *     If an error occurs while attempting to retrieve the HV configuration attribute.
+     */
+    public HvClient getAppHvClient() throws GuacamoleException {
+
+        final VaultInfo vaultInfo = new VaultInfo(
+                confService.getVaultUri(),
+                confService.getVaultToken(),
+                confService.getVaultUsername(),
+                confService.getVaultPassword());
+
+        return getHvClient(vaultInfo);
+    }
+
+    /**
+     * Searches the connection group tree for Vault configuration, starting at the
+     * connectable's parent group (or the group itself). Returns the client for the
+     * first group with a valid configuration, or {@code null} if none is found.
+     *
+     * @param userContext
+     *     The user context associated with the connection or connection group.
+     *
+     * @param connectable
+     *     The connection or connection group for which tokens are being replaced.
+     *
+     * @return
+     *     The client for the first matching group, or {@code null} if no group has
+     *     a valid Vault configuration.
+     *
+     * @throws GuacamoleException
+     *     If an error occurs while retrieving configuration attributes or creating
+     *     the client.
+     */
+    public HvClient getConnectionGroupHvClient(final UserContext userContext,
+            final Connectable connectable) throws GuacamoleException {
+        HvClient client = null;
+
+        // Check to make sure it's a usable type before proceeding
+        if ((connectable instanceof Connection) || (connectable instanceof ConnectionGroup)) {
+            // For connections, start searching the parent group for the HV config
+            // For connection groups, start searching the group directly
+            String parentIdentifier = (connectable instanceof Connection)
+                    ? ((Connection) connectable).getParentIdentifier()
+                    : ((ConnectionGroup) connectable).getIdentifier();
+
+            // Keep track of all group identifiers seen while recursing up the tree
+            // in case there's a cycle - if the same identifier is ever seen twice,
+            // the search is over.
+            final Set<String> observedIdentifiers = new HashSet<>();
+
+            // Use the unwrapped connection group directory to avoid HV config
+            // value sanitization
+            final Directory<ConnectionGroup> connectionGroupDirectory = (
+                    (HvDirectory<ConnectionGroup>) userContext.getConnectionGroupDirectory()
+                ).getUnderlyingDirectory();
+
+            // If the parent is a group that's already been seen, this is a cycle, so
+            // there's no need to search any further
+            while (client == null && observedIdentifiers.add(parentIdentifier)) {
+                // Fetch the parent group, if one exists
+                final ConnectionGroup group = connectionGroupDirectory.get(parentIdentifier);
+                if (group == null) {
+                    break;
+                }
+
+                // If this group has Vault configuration, use it. Otherwise,
+                // continue searching its parent groups.
+                final Map<String, String> hvConfig = group.getAttributes();
+                final String vaultUri = hvConfig.get(HvAttributeService.HV_URI_ATTRIBUTE);
+
+                if (vaultUri != null) {
+                    final VaultInfo vaultInfo = new VaultInfo(
+                            URI.create(vaultUri),
+                            hvConfig.get(HvAttributeService.HV_TOKEN_ATTRIBUTE),
+                            hvConfig.get(HvAttributeService.HV_USERNAME_ATTRIBUTE),
+                            hvConfig.get(HvAttributeService.HV_PASSWORD_ATTRIBUTE));
+
+                    client = getHvClient(vaultInfo);
+                }
+
+                // Otherwise, continue searching up the tree until an appropriate
+                // configuration is found.
+                parentIdentifier = group.getParentIdentifier();
+            }
+        }
+        else {
+            logger.warn(
+                "Unsupported Connectable type: {}; skipping HV config lookup.",
+                connectable.getClass()
+            );
+        }
+
+        return client;
+    }
+
+    /**
+     * Returns the current user's Vault client if user-specific configuration is
+     * enabled globally and for the given connectable. Returns {@code null} if
+     * the configuration is disabled or no valid user configuration exists.
+     *
+     * @param userContext
+     *     The user context from which the current user should be fetched.
+     *
+     * @param connectable
+     *     The connectable being checked for user-specific Vault configuration.
+     *
+     * @return
+     *     The current user's Vault client, or {@code null} if no valid
+     *     configuration is available.
+     *
+     * @throws GuacamoleException
+     *     If an error occurs while attempting to fetch the HV config.
+     */
+    public HvClient getUserHvClient(final UserContext userContext,
+            final Connectable connectable) throws GuacamoleException {
+        HvClient client = null;
+
+        // If user HV configs are enabled globally, and for the given connectable,
+        // use the user-specific HV config, if one exists
+
+        if (confService.allowUserConfig() && (connectable instanceof Attributes) &&
+            HvAttributeService.TRUTH_VALUE.equals(((Attributes) connectable).getAttributes().get(
+                HvAttributeService.HV_USER_CONFIG_ENABLED_ATTRIBUTE))) {
+
+            // Get the underlying user
+            final User self = ((HvDirectory<User>) userContext.getUserDirectory())
+                    .getUnderlyingDirectory().get(userContext.self().getIdentifier());
+
+            // If the current user has HV configuration attributes
+            // set to a empty values, return immediately
+            final Map<String, String> hvConfig = self.getAttributes();
+
+            if (hvConfig.get(HvAttributeService.HV_URI_ATTRIBUTE) != null) {
+                final VaultInfo vaultInfo = new VaultInfo(
+                        URI.create(hvConfig.get(HvAttributeService.HV_URI_ATTRIBUTE)),
+                        hvConfig.get(HvAttributeService.HV_TOKEN_ATTRIBUTE),
+                        hvConfig.get(HvAttributeService.HV_USERNAME_ATTRIBUTE),
+                        hvConfig.get(HvAttributeService.HV_PASSWORD_ATTRIBUTE));
+
+                client = getHvClient(vaultInfo);
+            }
+        }
+
+        return client;
+    }
+
+    /**
+     * Returns the configured clients in precedence order: application-wide,
+     * connection group, then user-specific. This order ensures that an
+     * application-wide value takes precedence over values supplied at narrower
+     * scopes.
+     *
+     * @param userContext
+     *     The user context from which the current user should be fetched.
+     *
+     * @param connectable
+     *     The connectable being checked for Vault configuration.
+     *
+     * @return
+     *     The values of the HVClient corresponding to the application-wide,
+     *     connectionGroup and User HVClients in an ordered list.
+     *
+     * @throws GuacamoleException
+     *     If an error occurs while attempting to fetch the HV config.
+     */
+    public List<HvClient> getHvClients(final UserContext userContext,
+            final Connectable connectable) throws GuacamoleException {
+        final List<HvClient> clients = new ArrayList<>();
+
+        // Create an application-wide client
+        final HvClient client = getAppHvClient();
+        if (client != null) {
+            clients.add(client);
+        }
+
+        // Create a connection group client
+        final HvClient connectionClient = getConnectionGroupHvClient(userContext, connectable);
+        if (connectionClient != null) {
+            clients.add(connectionClient);
+        }
+
+        // Configure per user client if configured
+        final HvClient userClient = getUserHvClient(userContext, connectable);
+        if (userClient != null) {
+            clients.add(userClient);
+        }
+
+        return clients;
+    }
+
+    /**
+     * Factory for creating HvClient instances.
+     */
+    public interface HvClientFactory {
+
+        /**
+         * Creates a client for the provided Vault configuration.
+         *
+         * @param vaultInfo
+         *     The Vault configuration information for the client to create.
+         *
+         * @return
+         *     A client associated with the provided Vault configuration.
+         */
+        HvClient create(@Nonnull VaultInfo vaultInfo);
+
+    }
+}
+
