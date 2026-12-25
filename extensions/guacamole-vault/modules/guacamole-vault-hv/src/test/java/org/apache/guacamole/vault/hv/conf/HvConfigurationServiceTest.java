@@ -26,7 +26,6 @@ import java.util.Map;
 import org.apache.guacamole.GuacamoleException;
 import org.apache.guacamole.environment.Environment;
 import org.apache.guacamole.properties.GuacamoleProperty;
-import org.apache.guacamole.vault.hv.conf.HvConfigurationService.VaultInfo;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -49,8 +48,6 @@ public class HvConfigurationServiceTest {
         assertEquals(7200, configurationWithLdapTtl(null).getVaultLdapServiceTTL());
         final HvConfigurationService configured = configurationWithLdapTtl("123");
         assertEquals(123, configured.getVaultLdapServiceTTL());
-        assertEquals(123, configured.new VaultInfo(null, null, null, null)
-                .getVaultLdapServiceTTL());
         assertThrows(GuacamoleException.class,
                 () -> configurationWithLdapTtl("0").getVaultLdapServiceTTL());
         assertThrows(GuacamoleException.class,
@@ -83,13 +80,13 @@ public class HvConfigurationServiceTest {
     @Test
     public void testTokenConfigurationIdentity() {
         final URI uri = URI.create("https://vault.example");
-        final VaultInfo first = new HvConfigurationService().new VaultInfo(
+        final VaultInfo first = new VaultInfo(
                 uri, "token-one", "ignored-user", "ignored-password");
-        final VaultInfo equivalent = new HvConfigurationService().new VaultInfo(
+        final VaultInfo equivalent = new VaultInfo(
                 uri, "token-one", "different-user", "different-password");
-        final VaultInfo differentToken = new HvConfigurationService().new VaultInfo(
+        final VaultInfo differentToken = new VaultInfo(
                 uri, "token-two", null, null);
-        final VaultInfo differentUri = new HvConfigurationService().new VaultInfo(
+        final VaultInfo differentUri = new VaultInfo(
                 URI.create("https://other.example"), "token-one", null, null);
 
         assertEquals(first, equivalent);
@@ -108,15 +105,15 @@ public class HvConfigurationServiceTest {
     @Test
     public void testUsernamePasswordConfigurationIdentity() {
         final URI uri = URI.create("https://vault.example");
-        final VaultInfo withoutToken = new HvConfigurationService().new VaultInfo(
+        final VaultInfo withoutToken = new VaultInfo(
                 uri, null, "service-user", "service-password");
-        final VaultInfo withBlankToken = new HvConfigurationService().new VaultInfo(
+        final VaultInfo withBlankToken = new VaultInfo(
                 uri, " ", "service-user", "service-password");
-        final VaultInfo differentUser = new HvConfigurationService().new VaultInfo(
+        final VaultInfo differentUser = new VaultInfo(
                 uri, null, "other-user", "service-password");
-        final VaultInfo differentPassword = new HvConfigurationService().new VaultInfo(
+        final VaultInfo differentPassword = new VaultInfo(
                 uri, null, "service-user", "other-password");
-        final VaultInfo differentUri = new HvConfigurationService().new VaultInfo(
+        final VaultInfo differentUri = new VaultInfo(
                 URI.create("https://other.example"), null,
                 "service-user", "service-password");
 

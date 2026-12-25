@@ -20,6 +20,9 @@ package org.apache.guacamole.vault.hv.secret;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.inject.AbstractModule;
+import com.google.inject.Guice;
+import com.google.inject.assistedinject.FactoryModuleBuilder;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -52,6 +55,7 @@ import org.apache.guacamole.net.auth.UserContext;
 import org.apache.guacamole.protocol.GuacamoleConfiguration;
 import org.apache.guacamole.token.TokenFilter;
 import org.apache.guacamole.vault.hv.conf.HvConfigurationService;
+import org.apache.guacamole.vault.hv.conf.VaultInfo;
 import org.apache.guacamole.vault.hv.user.HvConnection;
 import org.apache.guacamole.vault.hv.user.HvConnectionGroup;
 import org.apache.guacamole.vault.hv.user.HvConnectionScope;
@@ -82,6 +86,8 @@ public class HvClientCacheTest {
     private final AtomicInteger ldapLeaseDuration = new AtomicInteger(30);
     private final AtomicInteger ldapCheckouts = new AtomicInteger();
     private final AtomicInteger cacheLifetime = new AtomicInteger(5000);
+    private final AtomicInteger connectionTimeoutReads = new AtomicInteger();
+    private final AtomicReference<String> sshType = new AtomicReference<>(HvSshKeys.EC);
     private final BlockingQueue<String> checkedIn = new LinkedBlockingQueue<>();
     private final CountDownLatch checkoutReceived = new CountDownLatch(1);
     private final AtomicReference<CountDownLatch> allowCheckout = new AtomicReference<>();
@@ -94,6 +100,7 @@ public class HvClientCacheTest {
     private HttpServer server;
     private ExecutorService serverExecutor;
     private TestHvClient client;
+    private HvConfigurationService configurationService;
 
     @Before
     public void startServer() throws IOException, GuacamoleException {
@@ -170,49 +177,48 @@ public class HvClientCacheTest {
         });
         server.start();
 
-        final HvConfigurationService configurationService =
-                new HvConfigurationService() {
-                    @Override
-                    public int getConnectionTimeout() {
-                        return DEFAULT_CONNECTION_TIMEOUT;
-                    }
+        configurationService = new HvConfigurationService() {
+            @Override
+            public int getConnectionTimeout() {
+                connectionTimeoutReads.incrementAndGet();
+                return DEFAULT_CONNECTION_TIMEOUT;
+            }
 
-                    @Override
-                    public int getRequestTimeout() {
-                        return DEFAULT_REQUEST_TIMEOUT;
-                    }
+            @Override
+            public int getRequestTimeout() {
+                return DEFAULT_REQUEST_TIMEOUT;
+            }
 
-                    @Override
-                    public int getTokenRenewalDelay() {
-                        return DEFAULT_TOKEN_RENEWAL_DELAY;
-                    }
+            @Override
+            public int getTokenRenewalDelay() {
+                return DEFAULT_TOKEN_RENEWAL_DELAY;
+            }
 
-                    @Override
-                    public int getVaultCacheLifetime() {
-                        return cacheLifetime.get();
-                    }
+            @Override
+            public int getVaultCacheLifetime() {
+                return cacheLifetime.get();
+            }
 
-                    @Override
-                    public int getVaultLdapServiceTTL() {
-                        return ldapServiceTtl.get();
-                    }
+            @Override
+            public int getVaultLdapServiceTTL() {
+                return ldapServiceTtl.get();
+            }
 
-                    @Override
-                    public String getSshType() {
-                        return HvSshKeys.EC;
-                    }
+            @Override
+            public String getSshType() {
+                return sshType.get();
+            }
 
-                    @Override
-                    public int getSshConnectionTimeout() {
-                        return DEFAULT_SSH_CONNECTION_TIMEOUT;
-                    }
-                };
+            @Override
+            public int getSshConnectionTimeout() {
+                return DEFAULT_SSH_CONNECTION_TIMEOUT;
+            }
+        };
 
-        final HvConfigurationService.VaultInfo vaultInfo =
-                configurationService.new VaultInfo(
-                        URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/"),
-                        "test-token", null, null);
-        client = new TestHvClient(vaultInfo);
+        final VaultInfo vaultInfo = new VaultInfo(
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/"),
+                "test-token", null, null);
+        client = new TestHvClient(vaultInfo, configurationService);
     }
 
     /**
@@ -250,6 +256,41 @@ public class HvClientCacheTest {
                 "user", "default", null).get(5, TimeUnit.SECONDS));
         assertEquals("ec", sshRequest.get().get("key_type").asText());
         assertEquals("521", sshRequest.get().get("key_bits").asText());
+
+        sshType.set(HvSshKeys.RSA);
+        assertEquals("private", client.getSecret(
+                "vault://ssh/issue/role/private_key?key_bits=3072",
+                "user", "changed-default", null).get(5, TimeUnit.SECONDS));
+        assertEquals("rsa", sshRequest.get().get("key_type").asText());
+        assertEquals("3072", sshRequest.get().get("key_bits").asText());
+    }
+
+    /**
+     * Verify the assisted factory injects the configured global service.
+     *
+     * @throws Exception
+     *     If the client cannot be constructed.
+     */
+    @Test
+    public void testFactoryInjectsGlobalConfiguration() throws Exception {
+        final HvClientProvider.HvClientFactory factory = Guice.createInjector(
+                new AbstractModule() {
+                    @Override
+                    protected void configure() {
+                        bind(HvConfigurationService.class).toProvider(() -> configurationService);
+                        install(new FactoryModuleBuilder()
+                                .implement(HvClient.class, HvClient.class)
+                                .build(HvClientProvider.HvClientFactory.class));
+                    }
+                }).getInstance(HvClientProvider.HvClientFactory.class);
+
+        final int previousReads = connectionTimeoutReads.get();
+        final VaultInfo vaultInfo = new VaultInfo(
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/"),
+                "test-token", null, null);
+        try (HvClient factoryClient = factory.create(vaultInfo)) {
+            assertEquals(previousReads + 1, connectionTimeoutReads.get());
+        }
     }
 
     @After
@@ -813,9 +854,10 @@ public class HvClientCacheTest {
                 .put("type", "kv_1")
                 .put("path", "secret/");
 
-        TestHvClient(final HvConfigurationService.VaultInfo vaultInfo)
+        TestHvClient(final VaultInfo vaultInfo,
+                final HvConfigurationService configurationService)
                 throws GuacamoleException {
-            super(vaultInfo);
+            super(vaultInfo, configurationService);
         }
 
         @Override

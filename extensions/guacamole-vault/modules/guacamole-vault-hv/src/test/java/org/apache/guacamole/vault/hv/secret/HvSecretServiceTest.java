@@ -35,6 +35,7 @@ import org.apache.guacamole.net.auth.UserContext;
 import org.apache.guacamole.protocol.GuacamoleConfiguration;
 import org.apache.guacamole.token.TokenFilter;
 import org.apache.guacamole.vault.hv.conf.HvConfigurationService;
+import org.apache.guacamole.vault.hv.conf.VaultInfo;
 import org.apache.guacamole.vault.hv.user.HvConnectionScope;
 import org.junit.After;
 import org.junit.Test;
@@ -196,8 +197,9 @@ public class HvSecretServiceTest {
 
     private TestHvClient createClient(final CompletableFuture<String> result)
             throws GuacamoleException {
-        final TestHvClient client = new TestHvClient(configurationService.new VaultInfo(
-                URI.create("https://vault.example"), "test-token", null, null), result);
+        final TestHvClient client = new TestHvClient(new VaultInfo(
+                URI.create("https://vault.example"), "test-token", null, null),
+                configurationService, result);
         clients.add(client);
         return client;
     }
@@ -261,9 +263,10 @@ public class HvSecretServiceTest {
         private int callCount;
         private HvConnectionScope lastScope;
 
-        TestHvClient(final HvConfigurationService.VaultInfo vaultInfo,
+        TestHvClient(final VaultInfo vaultInfo,
+                final HvConfigurationService configurationService,
                 final CompletableFuture<String> result) throws GuacamoleException {
-            super(vaultInfo);
+            super(vaultInfo, configurationService);
             this.result = result;
         }
 

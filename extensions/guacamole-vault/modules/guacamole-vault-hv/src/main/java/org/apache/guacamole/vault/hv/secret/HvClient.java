@@ -45,7 +45,8 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.RejectedExecutionException;
 import org.apache.guacamole.GuacamoleException;
-import org.apache.guacamole.vault.hv.conf.HvConfigurationService.VaultInfo;
+import org.apache.guacamole.vault.hv.conf.HvConfigurationService;
+import org.apache.guacamole.vault.hv.conf.VaultInfo;
 import org.apache.guacamole.vault.hv.user.HvConnectionScope;
 import org.apache.guacamole.vault.hv.vault.FileTokenAuthentication;
 import org.apache.guacamole.vault.hv.vault.UsernamePasswordAuthentication;
@@ -141,6 +142,11 @@ public class HvClient implements AutoCloseable {
      * The HV configuration associated with this client instance.
      */
     private final VaultInfo vaultInfo;
+
+    /**
+     * Global settings shared by Vault clients.
+     */
+    private final HvConfigurationService confService;
 
     /**
      * Parsed components of a Vault secret notation.
@@ -321,17 +327,22 @@ public class HvClient implements AutoCloseable {
      *
      * @param vaultInfo
      *     The HV configuration to use when retrieving properties from HV.
+     *
+     * @param confService
+     *     The global Vault configuration service.
      */
     @AssistedInject
-    public HvClient(@Assisted final VaultInfo vaultInfo) throws GuacamoleException {
+    public HvClient(@Assisted final VaultInfo vaultInfo,
+            final HvConfigurationService confService) throws GuacamoleException {
         this.vaultInfo = vaultInfo;
+        this.confService = confService;
         this.objectMapper = new ObjectMapper();
 
         final VaultEndpoint endpoint = VaultEndpoint.from(vaultInfo.getVaultUri().resolve("v1"));
 
         final SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(vaultInfo.getConnectionTimeout());
-        requestFactory.setReadTimeout(vaultInfo.getRequestTimeout());
+        requestFactory.setConnectTimeout(confService.getConnectionTimeout());
+        requestFactory.setReadTimeout(confService.getRequestTimeout());
 
         final RestTemplate restTemplate = new RestTemplate(requestFactory);
         restTemplate.setUriTemplateHandler(new DefaultUriBuilderFactory(
@@ -368,7 +379,7 @@ public class HvClient implements AutoCloseable {
 
         // Session manager to automatically renew tokens before expiration
         this.sessionManager = new TtlAwareSessionManager(authentication,
-                restTemplate, getVaultRenewalScheduler(), vaultInfo.getTokenRenewalDelay());
+                restTemplate, getVaultRenewalScheduler(), confService.getTokenRenewalDelay());
 
         this.vaultTemplate = new VaultTemplate(endpoint, requestFactory, sessionManager);
 
@@ -383,10 +394,10 @@ public class HvClient implements AutoCloseable {
         // values in memory.. A VaultConverter function could deal with the
         // spring-vault-core part of the problem, but not Gaucamole.
         logger.debug("Initialize Cache with expiry of {}, {} seconds",
-                vaultInfo.getVaultCacheLifetime(),
-                Duration.ofMillis(vaultInfo.getVaultCacheLifetime()).toSeconds());
+                confService.getVaultCacheLifetime(),
+                Duration.ofMillis(confService.getVaultCacheLifetime()).toSeconds());
         this.cache = Caffeine.newBuilder()
-                .expireAfterWrite(Duration.ofMillis(vaultInfo.getVaultCacheLifetime()))
+                .expireAfterWrite(Duration.ofMillis(confService.getVaultCacheLifetime()))
                 .maximumSize(1_000_000)
                 .build();
     }
@@ -468,7 +479,7 @@ public class HvClient implements AutoCloseable {
             final String key, final HvConnectionScope scope) throws GuacamoleException {
         final VaultNotation vaultNotation = parseNotation(notation);
         final Map<String, String> queryMap = parseQueryParam(vaultNotation.query,
-                VAULT_QUERY_PARAMS, Map.of(HvSshKeys.VAULT_SSH_KEY_TYPE, vaultInfo::getSshType));
+                VAULT_QUERY_PARAMS, Map.of(HvSshKeys.VAULT_SSH_KEY_TYPE, confService::getSshType));
         final String path = vaultNotation.path;
         final String secret = vaultNotation.secret;
         final String cacheKey = queryMap.isEmpty() ? key : key + "?" + new TreeMap<>(queryMap);
@@ -491,7 +502,7 @@ public class HvClient implements AutoCloseable {
         
         long cacheLifetimeTmp;
         try {
-            cacheLifetimeTmp = (long) vaultInfo.getVaultCacheLifetime();
+            cacheLifetimeTmp = (long) confService.getVaultCacheLifetime();
         }
         catch (GuacamoleException e) {
             cacheLifetimeTmp = 5000L;
@@ -764,7 +775,7 @@ public class HvClient implements AutoCloseable {
         final HvSshKeys sshKeys;
         final Map<String, Object> request;
         try {
-            final String sshType = queryMap.getOrDefault(HvSshKeys.VAULT_SSH_KEY_TYPE, vaultInfo.getSshType());
+            final String sshType = queryMap.getOrDefault(HvSshKeys.VAULT_SSH_KEY_TYPE, confService.getSshType());
             final String keyBits = queryMap.getOrDefault(HvSshKeys.VAULT_SSH_KEY_BITS,
                         (HvSshKeys.EC.equals(sshType) ? "256" : "4096"));
 
@@ -774,7 +785,7 @@ public class HvClient implements AutoCloseable {
                         "public_key", sshKeys.getPublic(),
                         "valid_principals", username,
                         "extensions", Map.of("permit-pty", ""),
-                        "ttl", vaultInfo.getSshConnectionTimeout());
+                        "ttl", confService.getSshConnectionTimeout());
             }
             else {
                 sshKeys = null;
@@ -783,7 +794,7 @@ public class HvClient implements AutoCloseable {
                         "extensions", Map.of("permit-pty", ""),
                         "key_type", sshType,
                         "key_bits", keyBits,
-                        "ttl", vaultInfo.getSshConnectionTimeout());
+                        "ttl", confService.getSshConnectionTimeout());
             }
         }
         catch (GuacamoleException e) {
@@ -847,7 +858,7 @@ public class HvClient implements AutoCloseable {
                 throw new VaultException("Vault LDAP service accounts require a connection attempt");
             try {
                 response = vaultTemplate.write(mountPath + path + "/check-out",
-                        Map.of("ttl", vaultInfo.getVaultLdapServiceTTL() + "s"));
+                        Map.of("ttl", confService.getVaultLdapServiceTTL() + "s"));
             }
             catch (GuacamoleException e) {
                 throw new VaultException("Error reading Vault LDAP service TTL", e);

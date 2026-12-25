@@ -38,7 +38,7 @@ import org.apache.guacamole.net.auth.UserContext;
 import org.apache.guacamole.vault.hv.HvAuthenticationProvider;
 import org.apache.guacamole.vault.hv.conf.HvAttributeService;
 import org.apache.guacamole.vault.hv.conf.HvConfigurationService;
-import org.apache.guacamole.vault.hv.conf.HvConfigurationService.VaultInfo;
+import org.apache.guacamole.vault.hv.conf.VaultInfo;
 import org.apache.guacamole.vault.hv.user.HvDirectory;
 import org.junit.After;
 import org.junit.Test;
@@ -75,10 +75,11 @@ public class HvClientProviderTest {
         final ConnectionGroup group = createGroup(attributes, null);
         final UserContext userContext = createUserContext(createDirectory(
                 Collections.singletonMap("group", group), new ArrayList<>()));
+        final HvConfigurationService configurationService = createConfigurationService();
         final HvClientProvider provider = new HvClientProvider(
-                createConfigurationService(), vaultInfo -> {
+                configurationService, vaultInfo -> {
                     try {
-                        return new TestHvClient(vaultInfo) {
+                        return new TestHvClient(vaultInfo, configurationService) {
                             @Override
                             public void close() {
                                 closes.incrementAndGet();
@@ -207,7 +208,7 @@ public class HvClientProviderTest {
                 vaultInfo -> {
                     createdVaultInfos.add(vaultInfo);
                     try {
-                        return new TestHvClient(vaultInfo);
+                        return new TestHvClient(vaultInfo, configurationService);
                     }
                     catch (GuacamoleException e) {
                         throw new AssertionError("Could not create test Vault client", e);
@@ -315,7 +316,7 @@ public class HvClientProviderTest {
                 vaultInfo -> {
                     createdVaultInfos.add(vaultInfo);
                     try {
-                        return new TestHvClient(vaultInfo);
+                        return new TestHvClient(vaultInfo, configurationService);
                     }
                     catch (GuacamoleException e) {
                         throw new AssertionError("Could not create test Vault client", e);
@@ -428,8 +429,9 @@ public class HvClientProviderTest {
 
     private static class TestHvClient extends HvClient {
 
-        TestHvClient(final VaultInfo vaultInfo) throws GuacamoleException {
-            super(vaultInfo);
+        TestHvClient(final VaultInfo vaultInfo,
+                final HvConfigurationService configurationService) throws GuacamoleException {
+            super(vaultInfo, configurationService);
         }
 
     }

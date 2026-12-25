@@ -40,7 +40,7 @@ import org.apache.guacamole.net.auth.User;
 import org.apache.guacamole.net.auth.UserContext;
 import org.apache.guacamole.vault.hv.conf.HvAttributeService;
 import org.apache.guacamole.vault.hv.conf.HvConfigurationService;
-import org.apache.guacamole.vault.hv.conf.HvConfigurationService.VaultInfo;
+import org.apache.guacamole.vault.hv.conf.VaultInfo;
 import org.apache.guacamole.vault.hv.user.HvDirectory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -195,7 +195,7 @@ public class HvClientProvider {
      */
     public HvClient getAppHvClient() throws GuacamoleException {
 
-        final VaultInfo vaultInfo = confService.new VaultInfo(
+        final VaultInfo vaultInfo = new VaultInfo(
                 confService.getVaultUri(),
                 confService.getVaultToken(),
                 confService.getVaultUsername(),
@@ -261,7 +261,7 @@ public class HvClientProvider {
                 final String vaultUri = hvConfig.get(HvAttributeService.HV_URI_ATTRIBUTE);
 
                 if (vaultUri != null) {
-                    final VaultInfo vaultInfo = confService.new VaultInfo(
+                    final VaultInfo vaultInfo = new VaultInfo(
                             URI.create(vaultUri),
                             hvConfig.get(HvAttributeService.HV_TOKEN_ATTRIBUTE),
                             hvConfig.get(HvAttributeService.HV_USERNAME_ATTRIBUTE),
@@ -323,7 +323,7 @@ public class HvClientProvider {
             final Map<String, String> hvConfig = self.getAttributes();
 
             if (hvConfig.get(HvAttributeService.HV_URI_ATTRIBUTE) != null) {
-                final VaultInfo vaultInfo = confService.new VaultInfo(
+                final VaultInfo vaultInfo = new VaultInfo(
                         URI.create(hvConfig.get(HvAttributeService.HV_URI_ATTRIBUTE)),
                         hvConfig.get(HvAttributeService.HV_TOKEN_ATTRIBUTE),
                         hvConfig.get(HvAttributeService.HV_USERNAME_ATTRIBUTE),
