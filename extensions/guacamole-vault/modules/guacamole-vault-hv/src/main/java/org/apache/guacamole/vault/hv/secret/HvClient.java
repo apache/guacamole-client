@@ -457,8 +457,8 @@ public class HvClient implements AutoCloseable {
      *     The HV notation of the secret to retrieve.
      *
      * @param username
-     *     The connection username, which must be non-null to generate an SSH
-     *     certificate.
+     *     The resolved connection username, or null if it contains an
+     *     unresolved token.
      *
      * @param key
      *     A pseudo-unique cache key that keeps secrets for the same connection
@@ -737,8 +737,8 @@ public class HvClient implements AutoCloseable {
      *     The path of the secret record representing the SSH role
      *
      * @param username
-     *     The connection username that must be non null for SSH certificate
-     *     generation.
+     *     The resolved connection username, or null if it contains an
+     *     unresolved token.
      *
      * @return
      *     The values associated with the path.
@@ -768,7 +768,10 @@ public class HvClient implements AutoCloseable {
             throw new VaultException("Unknown SSH type on path: " + mountPath + path);
         }
 
-        if (username == null || username.isEmpty()) {
+        if (username == null) {
+            throw new VaultException("The username contains an unresolved token for SSH signed certificates");
+        }
+        if (username.isEmpty()) {
             throw new VaultException("The username can not be empty for SSH signed certificates");
         }
 

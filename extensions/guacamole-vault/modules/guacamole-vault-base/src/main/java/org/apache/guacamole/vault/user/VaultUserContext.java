@@ -270,7 +270,7 @@ public class VaultUserContext extends TokenInjectingUserContext {
             // Initiate asynchronous retrieval of the token value
             String tokenName = entry.getKey();
             Future<String> secret = secretService.getValue(
-                    this, connectable, secretName);
+                    this, connectable, secretName, config, configFilter);
             pendingTokens.put(tokenName, secret);
 
         }

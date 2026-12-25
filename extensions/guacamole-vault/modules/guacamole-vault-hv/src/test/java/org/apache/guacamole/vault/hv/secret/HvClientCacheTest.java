@@ -59,6 +59,7 @@ import org.apache.guacamole.vault.hv.conf.VaultInfo;
 import org.apache.guacamole.vault.hv.user.HvConnection;
 import org.apache.guacamole.vault.hv.user.HvConnectionGroup;
 import org.apache.guacamole.vault.hv.user.HvConnectionScope;
+import org.apache.guacamole.vault.secret.VaultSecretService;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -263,6 +264,114 @@ public class HvClientCacheTest {
                 "user", "changed-default", null).get(5, TimeUnit.SECONDS));
         assertEquals("rsa", sshRequest.get().get("key_type").asText());
         assertEquals("3072", sshRequest.get().get("key_bits").asText());
+    }
+
+    /**
+     * Verify both mapped and dynamic SSH tokens use the supplied connection
+     * tokens, including modifiers and escaped literals.
+     */
+    @Test
+    public void testSshPrincipalUsesConnectionTokens() throws Exception {
+        client.engine = new ObjectMapper().createObjectNode()
+                .put("type", "ssh").put("path", "ssh/");
+        final HvSecretService service = createSecretService();
+        final UserContext context = createUserContext();
+        final GuacamoleConfiguration config = new GuacamoleConfiguration();
+        final String notation = "vault://ssh/issue/role/private_key";
+        config.setParameter("username", "${GUAC_USERNAME:LOWER}");
+        config.setParameter("private-key", "${" + notation + "}");
+        final TokenFilter filter = new TokenFilter(Map.of(
+                "GUAC_USERNAME", "Login-User", "DOMAIN", "example"));
+
+        assertEquals("private", service.getTokens(context, null, config, filter)
+                .get(notation).get(5, TimeUnit.SECONDS));
+        assertEquals("login-user",
+                sshRequest.get().get("valid_principals").asText());
+
+        sshRequest.set(null);
+        config.setParameter("username", "prefix-${DOMAIN}-$${LITERAL}-${GUAC_USERNAME}");
+        final VaultSecretService mappedService = service;
+        assertEquals("private", mappedService.getValue(context, null, notation, config, filter)
+                .get(5, TimeUnit.SECONDS));
+        assertEquals("prefix-example-${LITERAL}-Login-User",
+                sshRequest.get().get("valid_principals").asText());
+
+        filter.setToken("GUAC_USERNAME", "Other-User");
+        sshRequest.set(null);
+        assertEquals("private", mappedService.getValue(context, null, notation, config, filter)
+                .get(5, TimeUnit.SECONDS));
+        assertEquals("prefix-example-${LITERAL}-Other-User",
+                sshRequest.get().get("valid_principals").asText());
+    }
+
+    /**
+     * Verify unresolved username tokens do not reach Vault for certificates,
+     * while lookups that do not need a principal remain available.
+     */
+    @Test
+    public void testUnresolvedUsernameOnlyBlocksSshCertificates() throws Exception {
+        final HvSecretService service = createSecretService();
+        final UserContext context = createUserContext();
+        final GuacamoleConfiguration config = new GuacamoleConfiguration();
+        final TokenFilter filter = new TokenFilter();
+        final String notation = "vault://ssh/issue/role/private_key";
+        config.setParameter("username", "${vault://ldap/library/accounts/username}");
+        config.setParameter("private-key", "${" + notation + "}");
+        client.engine = new ObjectMapper().createObjectNode()
+                .put("type", "ssh").put("path", "ssh/");
+
+        final ExecutionException mappedError = assertThrows(ExecutionException.class,
+                () -> service.getValue(context, null, notation, config, filter)
+                        .get(5, TimeUnit.SECONDS));
+        assertTrue(mappedError.getCause().getMessage().contains("unresolved token"));
+        config.setParameter("username", "${vault://ldap/{GUAC_USERNAME}/username}");
+        final ExecutionException nestedError = assertThrows(ExecutionException.class,
+                () -> service.getValue(context, null, notation, config, filter)
+                        .get(5, TimeUnit.SECONDS));
+        assertTrue(nestedError.getCause().getMessage().contains("unresolved token"));
+        config.setParameter("username", "${MISSING}");
+        final ExecutionException dynamicError = assertThrows(ExecutionException.class,
+                () -> service.getTokens(context, null, config, filter).get(notation)
+                        .get(5, TimeUnit.SECONDS));
+        assertTrue(dynamicError.getCause().getMessage().contains("unresolved token"));
+        assertFalse(requestPaths.contains("/v1/ssh/issue/role"));
+
+        client.engine = new ObjectMapper().createObjectNode()
+                .put("type", "kv_1").put("path", "secret/");
+        allowResponse.countDown();
+        assertEquals("item-value", service.getValue(context, null,
+                "vault://secret/records/item", config, filter).get(5, TimeUnit.SECONDS));
+    }
+
+    private HvSecretService createSecretService() {
+        return new HvSecretService(new HvClientProvider(configurationService,
+                vaultInfo -> { throw new AssertionError("Unexpected client creation"); }) {
+            @Override
+            public HvClient getAppHvClient() {
+                return null;
+            }
+
+            @Override
+            public List<HvClient> getHvClients(final UserContext context,
+                    final Connectable connectable) {
+                return List.of(client);
+            }
+        });
+    }
+
+    private UserContext createUserContext() {
+        final User user = (User) Proxy.newProxyInstance(User.class.getClassLoader(),
+                new Class<?>[] { User.class }, (proxy, method, args) -> {
+                    if ("getIdentifier".equals(method.getName()))
+                        return "different-context-user";
+                    throw new UnsupportedOperationException(method.getName());
+                });
+        return (UserContext) Proxy.newProxyInstance(UserContext.class.getClassLoader(),
+                new Class<?>[] { UserContext.class }, (proxy, method, args) -> {
+                    if ("self".equals(method.getName()))
+                        return user;
+                    throw new UnsupportedOperationException(method.getName());
+                });
     }
 
     /**

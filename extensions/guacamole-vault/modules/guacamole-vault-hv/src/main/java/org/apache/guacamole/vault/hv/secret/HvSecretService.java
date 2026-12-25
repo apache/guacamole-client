@@ -37,6 +37,7 @@ import org.apache.guacamole.net.auth.Connectable;
 import org.apache.guacamole.net.auth.Connection;
 import org.apache.guacamole.net.auth.UserContext;
 import org.apache.guacamole.protocol.GuacamoleConfiguration;
+import org.apache.guacamole.token.GuacamoleTokenUndefinedException;
 import org.apache.guacamole.token.TokenFilter;
 import org.apache.guacamole.vault.hv.user.HvConnectionScope;
 import org.apache.guacamole.vault.secret.VaultSecretService;
@@ -205,13 +206,18 @@ public class HvSecretService implements VaultSecretService {
     @Override
     public Future<String> getValue(final UserContext userContext,
             final Connectable connectable, final String name) throws GuacamoleException {
-        final GuacamoleConfiguration config;
-        if (connectable instanceof Connection) {
-            config = ((Connection) connectable).getConfiguration();
-        }
-        else {
-            config = new GuacamoleConfiguration();
-        }
+        final GuacamoleConfiguration config = connectable instanceof Connection
+                ? ((Connection) connectable).getConfiguration() : null;
+        return getValue(userContext, connectable, name, config, new TokenFilter());
+    }
+
+    @Override
+    public Future<String> getValue(final UserContext userContext,
+            final Connectable connectable, final String name,
+            final GuacamoleConfiguration configuration, final TokenFilter filter)
+            throws GuacamoleException {
+        final GuacamoleConfiguration config = configuration == null
+                ? new GuacamoleConfiguration() : configuration;
 
         // An ordered array of non null HvClients
         final List<HvClient> clients = hvClientProvider.getHvClients(userContext, connectable);
@@ -219,17 +225,18 @@ public class HvSecretService implements VaultSecretService {
             return CompletableFuture.completedFuture(null);
         }
 
-        // Use a key including GUAC_USERNAME, to at least prevent a user stealing the
-        // session of another due to timing issues. The ssh certificates of tokens
-        // from vault-token-mapping.yml must have an explicit username associated
-        // with it
-        final String username = config.getParameter("username") == null ? "" : config.getParameter("username");
+        // Include both the Guacamole user and resolved connection username in
+        // the key so certificates are not shared across different principals.
+        final String username = resolveUsername(config, filter);
+        final String usernameKey = username == null
+                ? "unresolved:" + config.getParameter("username")
+                : "resolved:" + username;
         final String guacUsername = userContext.self().getIdentifier() == null ? "" : userContext.self().getIdentifier();
         final String finalName = prepareToken(name.replaceFirst(":(LOWER|UPPER|OPTIONAL)$", ""),
                 userContext, config, new TokenFilter());
         final HvClient.VaultNotation notation = HvClient.parseNotation(finalName);
         final String key = guacUsername.length() + ":" + guacUsername + "-" +
-                username.length() + ":" + username + "-" +
+                usernameKey.length() + ":" + usernameKey + "-" +
                 HvClient.VAULT_TOKEN_PREFIX + notation.path;
 
         return resolveSecret(clients, finalName, username, key, HvConnectionScope.current());
@@ -324,8 +331,7 @@ public class HvSecretService implements VaultSecretService {
         final HvConnectionScope scope = HvConnectionScope.current();
 
         // Resolve any tokens in the username for use in possible ssh certificate
-        final String configuredUsername = config.getParameter("username");
-        final String username = configuredUsername == null ? "" : filter.filter(configuredUsername);
+        final String username = resolveUsername(config, filter);
 
         final Map<String, String> parameters = config.getParameters();
         for (final Map.Entry<String, String> entry : parameters.entrySet()) {
@@ -359,6 +365,46 @@ public class HvSecretService implements VaultSecretService {
     }
 
     /**
+     * Resolves the configured connection username using tokens already supplied
+     * to the connection. Token modifiers and escaped tokens are handled by the
+     * provided filter. Tokens being retrieved in the current batch are not yet
+     * available to that filter.
+     *
+     * @param config
+     *     The connection configuration containing the username parameter.
+     *
+     * @param filter
+     *     The filter containing the tokens already supplied to the connection.
+     *
+     * @return
+     *     The resolved username, an empty string if no username is configured,
+     *     or null if a required token is unresolved. A null result prevents SSH
+     *     certificate generation but does not prevent other secret lookups.
+     */
+    private String resolveUsername(final GuacamoleConfiguration config,
+            final TokenFilter filter) {
+        final String username = config.getParameter("username");
+        if (username == null)
+            return "";
+
+        // TokenFilter does not recognize Vault tokens containing nested
+        // placeholders, and would otherwise leave them undetected.
+        final Matcher matcher = VAULT_TOKEN_PATTERN.matcher(username);
+        while (matcher.find()) {
+            if (matcher.group(1).contains("{")
+                    && (matcher.start() == 0 || username.charAt(matcher.start() - 1) != '$'))
+                return null;
+        }
+
+        try {
+            return filter.filterStrict(username);
+        }
+        catch (GuacamoleTokenUndefinedException e) {
+            return null;
+        }
+    }
+
+    /**
      * Given a list of possible HvClients, attempt to resolve a secret in order.
      * The next client is tried only if the previous lookup fails exceptionally;
      * a successful lookup, including one returning no value, takes precedence.
@@ -371,8 +417,8 @@ public class HvSecretService implements VaultSecretService {
      *     The Vault notation of the secret to retrieve.
      *
      * @param username
-     *     The connection username, that must be non null for SSH certificate
-     *     generation.
+     *     The resolved connection username, or null if it contains an
+     *     unresolved token.
      *
      * @param key
      *     A pseudo-unique key used to cache secrets for the same connection,
