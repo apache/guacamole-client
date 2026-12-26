@@ -22,8 +22,8 @@ package org.apache.guacamole.token;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.function.Predicate;
+import javax.annotation.Nonnull;
 
 /**
  * Filtering object which replaces tokens of the form "${TOKEN_NAME}" with
@@ -33,45 +33,6 @@ import java.util.regex.Pattern;
  */
 public class TokenFilter {
 
-    /**
-     * Regular expression which matches individual tokens, with additional
-     * capturing groups for convenient retrieval of leading text, the possible
-     * escape character preceding the token, the name of the token, and the
-     * entire token itself.
-     */
-    private final Pattern tokenPattern = Pattern.compile("(.*?)(^|.)(\\$\\{([A-Za-z0-9_]*)(\\:(.*))?\\})");
-
-    /**
-     * The index of the capturing group within tokenPattern which matches
-     * non-token text preceding a possible token.
-     */
-    private static final int LEADING_TEXT_GROUP = 1;
-
-    /**
-     * The index of the capturing group within tokenPattern which matches the
-     * character immediately preceding a possible token, possibly denoting that
-     * the token should instead be interpreted as a literal.
-     */
-    private static final int ESCAPE_CHAR_GROUP = 2;
-
-    /**
-     * The index of the capturing group within tokenPattern which matches the
-     * entire token, including the leading "${" and terminating "}" strings.
-     */
-    private static final int TOKEN_GROUP = 3;
-
-    /**
-     * The index of the capturing group within tokenPattern which matches only
-     * the token name contained within the "${" and "}" strings.
-     */
-    private static final int TOKEN_NAME_GROUP = 4;
-    
-    /**
-     * The index of the capturing group within tokenPattern which matches the
-     * string of the actual modifier for the token.
-     */
-    private static final int TOKEN_MODIFIER = 6;
-    
     /**
      * The values of all known tokens.
      */
@@ -178,8 +139,8 @@ public class TokenFilter {
      *     will be interpreted as literals.
      *
      * @return
-     *     A copy of the input string, with any tokens replaced with their
-     *     corresponding values.
+     *     The input string, with any tokens replaced with their corresponding
+     *     values.
      *
      * @throws GuacamoleTokenUndefinedException
      *     If the strict flag is set to true and at least one token in the
@@ -188,94 +149,368 @@ public class TokenFilter {
     private String filter(String input, boolean strict)
             throws GuacamoleTokenUndefinedException {
 
-        StringBuilder output = new StringBuilder();
-        Matcher tokenMatcher = tokenPattern.matcher(input);
+        TokenMatcher matcher = new TokenMatcher(input);
 
-        // Track last regex match
-        int endOfLastMatch = 0;
+        // Avoid creating an entirely new string for inputs without any tokens
+        // at all
+        if (!matcher.find())
+            return input;
 
-        // For each possible token
-        while (tokenMatcher.find()) {
+        StringBuilder output = new StringBuilder(input.length());
 
-            // Pull possible leading text and first char before possible token
-            String literal = tokenMatcher.group(LEADING_TEXT_GROUP);
-            String escape = tokenMatcher.group(ESCAPE_CHAR_GROUP);
-            String modifier = tokenMatcher.group(TOKEN_MODIFIER);
+        int textStart = 0;
+        do {
 
-            // Append leading non-token text
-            output.append(literal);
+            // Any leading text before each token is copied literally
+            output.append(input, textStart, matcher.start());
+            textStart = matcher.end();
 
-            // If char before token is '$', the token itself is escaped
-            if ("$".equals(escape)) {
-                String notToken = tokenMatcher.group(TOKEN_GROUP);
-                output.append(notToken);
+            // Escaped tokens are written literally (without the escaping "$")
+            if (matcher.isEscaped()) {
+                output.append(input, matcher.start() + 1, matcher.end());
+                continue;
             }
 
-            // If char is not '$', interpret as a token
-            else {
+            // Pull token value
+            String tokenName = matcher.getName();
+            String tokenValue = getToken(tokenName);
 
-                // The char before the token, if any, is a literal
-                output.append(escape);
-
-                // Pull token value
-                String tokenName = tokenMatcher.group(TOKEN_NAME_GROUP);
-                String tokenValue = getToken(tokenName);
-
-                // If token is unknown, interpretation depends on whether
-                // strict mode is enabled
-                if (tokenValue == null) {
-
-                    // Fail outright if strict mode is enabled
-                    if (strict)
-                        throw new GuacamoleTokenUndefinedException("Token "
-                                + "has no defined value.", tokenName);
-
-                    // If strict mode is NOT enabled, simply interpret as
-                    // a literal
-                    String notToken = tokenMatcher.group(TOKEN_GROUP);
-                    output.append(notToken);
-
-                }
-
-                // Otherwise, check for modifiers and substitute value appropriately
-                else {
-                    
-                    // If a modifier is present, try to use it.
-                    if (modifier != null && !modifier.isEmpty()) {
-                        switch (modifier) {
-                            // Switch token to upper-case
-                            case "UPPER":
-                                output.append(tokenValue.toUpperCase());
-                                break;
-                                
-                            // Switch token to lower case
-                            case "LOWER":
-                                output.append(tokenValue.toLowerCase());
-                                break;
-                                
-                            // Just append the token value
-                            default:
-                                output.append(tokenValue);
-                        }
-                    }
-                    
-                    // No modifier present, so just append token value.
-                    else
-                        output.append(tokenValue);
-                    
-                }
-
+            // Apply token modifier, if any
+            if (tokenValue != null) {
+                final String modifier = matcher.getModifier();
+                if (modifier != null)
+                    output.append(applyModifier(tokenValue, modifier));
+                else
+                    output.append(tokenValue);
             }
 
-            // Update last regex match
-            endOfLastMatch = tokenMatcher.end();
+            // Fail outright for unknown tokens if strict mode is enabled
+            else if (strict)
+                throw new GuacamoleTokenUndefinedException("Token "
+                        + "has no defined value.", tokenName);
+
+            // If strict mode is NOT enabled, simply interpret as
+            // a literal
+            else
+                output.append(input, matcher.start(), matcher.end());
+
+        } while (matcher.find());
+
+        // Text following the last token is copied literally
+        output.append(input, textStart, input.length());
+        return output.toString();
+
+    }
+
+    /**
+     * Locates tokens within a given input string, much as a
+     * java.util.regex.Matcher locates matches of a regular expression.
+     * <p>
+     * Tokens are found by repeatedly invoking {@link #find()} until false is
+     * returned. Tokens are always found in left-to-right order, and matched
+     * regions of the input never overlap.
+     */
+    private static class TokenMatcher {
+
+        /**
+         * The string being searched for tokens.
+         */
+        private final String input;
+
+        /**
+         * The position of the first character of the most recently found token,
+         * including any escaping "$".
+         */
+        private int start = 0;
+
+        /**
+         * The position immediately following the most recently found token, or
+         * 0 if no token has yet been found.
+         */
+        private int end = 0;
+
+        /**
+         * Whether the most recently found token is escaped (starts with an
+         * additional "$").
+         */
+        private boolean escaped = false;
+
+        /**
+         * The position of the first character of the name of the most
+         * recently found token.
+         */
+        private int nameStart = 0;
+
+        /**
+         * The position immediately following the name of the most recently
+         * found token.
+         */
+        private int nameEnd = 0;
+
+        /**
+         * Whether the most recently found token has a modifier.
+         */
+        private boolean hasModifier = false;
+
+        /**
+         * The position of the first character of the modifier of the most
+         * recently found token. If there is no modifier ({@link #hasModifier}
+         * is false), this value has no meaning.
+         */
+        private int modifierStart = 0;
+
+        /**
+         * The position immediately following the modifier of the most recently
+         * found token. If there is no modifier ({@link #hasModifier} is false),
+         * this value has no meaning.
+         */
+        private int modifierEnd = 0;
+
+        /**
+         * Creates a new TokenMatcher which searches for tokens within the given
+         * string.
+         *
+         * @param input
+         *     The string to search for tokens.
+         */
+        public TokenMatcher(String input) {
+            this.input = input;
+        }
+
+        /**
+         * Returns whether the given character is permitted within a token
+         * name.
+         *
+         * @param c
+         *     The character to check.
+         *
+         * @return
+         *     true if the character is permitted within a token name, false
+         *     otherwise.
+         */
+        private static boolean isTokenNameCharacter(@Nonnull Character c) {
+            return (c >= 'A' && c <= 'Z')
+                    || (c >= 'a' && c <= 'z')
+                    || (c >= '0' && c <= '9')
+                    || c == '_';
+        }
+
+        /**
+         * Returns whether the given character is permitted within a token
+         * modifier.
+         *
+         * @param c
+         *     The character to check.
+         *
+         * @return
+         *     true if the character is permitted within a token modifier,
+         *     false otherwise.
+         */
+        private static boolean isTokenModifierCharacter(@Nonnull Character c) {
+            return isTokenNameCharacter(c); // Currently identical to characters permitted in token names
+        }
+
+        /**
+         * Returns the position of the first character at or after the given
+         * position which is not permitted by the given predicate. If every
+         * remaining character is permitted, the length of the string is
+         * returned.
+         *
+         * @param input
+         *     The string to scan.
+         *
+         * @param start
+         *     The position at which scanning should begin.
+         *
+         * @param permitted
+         *     A predicate which accepts a single character and returns
+         *     whether that character is permitted.
+         *
+         * @return
+         *     The position of the first character at or after the given
+         *     position which is not permitted by the given predicate, or the
+         *     length of the string if there is no such character.
+         */
+        private static int scan(String input, int start,
+                Predicate<Character> permitted) {
+
+            int end = start;
+            while (end < input.length() && permitted.test(input.charAt(end)))
+                end++;
+
+            return end;
 
         }
 
-        // Append any remaining non-token text
-        output.append(input.substring(endOfLastMatch));
+        /**
+         * Searches for the next token in the input string.
+         * <p>
+         * If this is the first time {@link #find()} has been called for this
+         * TokenMatcher, the search starts from the beginning of the input
+         * string. Otherwise, the search starts from the end of the token found
+         * by the previous call to {@link #find()}.
+         *
+         * @return
+         *     true if a token was found, false otherwise.
+         */
+        public boolean find() {
 
-        return output.toString();
+            // Each token begins with "${"
+            int candidateStart = input.indexOf("${", end);
+            while (candidateStart != -1) {
+
+                // The "${" is followed by the token name
+                final int candidateNameEnd = scan(input, candidateStart + 2,
+                        TokenMatcher::isTokenNameCharacter);
+
+                // The token name may be followed by ":" and a modifier
+                final boolean candidateHasModifier =
+                        candidateNameEnd < input.length()
+                            && input.charAt(candidateNameEnd) == ':';
+
+                final int candidateEnd;
+                if (candidateHasModifier) {
+                    candidateEnd = scan(input, candidateNameEnd + 1,
+                            TokenMatcher::isTokenModifierCharacter);
+                }
+                else {
+                    candidateEnd = candidateNameEnd;
+                }
+
+                // Each token ends with "}"
+                if (candidateEnd < input.length()
+                        && input.charAt(candidateEnd) == '}') {
+
+                    this.escaped = (candidateStart > 0
+                            && input.charAt(candidateStart - 1) == '$');
+
+                    this.start = this.escaped ? candidateStart - 1 : candidateStart;
+                    this.end = candidateEnd + 1;
+
+                    this.nameStart = candidateStart + 2;
+                    this.nameEnd = candidateNameEnd;
+
+                    this.hasModifier = candidateHasModifier;
+                    this.modifierStart = candidateNameEnd + 1;
+                    this.modifierEnd = candidateEnd;
+
+                    return true;
+
+                }
+
+                // Not a token - continue searching from the next "${"
+                candidateStart = input.indexOf("${", candidateStart + 1);
+
+            }
+
+            return false;
+
+        }
+
+        /**
+         * Returns the position of the first character of the token most
+         * recently found by {@link #find()}, including any escaping "$". If no
+         * token has been found, the behavior of this function is not defined.
+         *
+         * @return
+         *     The position of the first character of the most recently found
+         *     token.
+         */
+        public int start() {
+            return start;
+        }
+
+        /**
+         * Returns the position immediately following the token most recently
+         * found by {@link #find()}. If no token has been found, the behavior of
+         * this function is not defined.
+         *
+         * @return
+         *     The position immediately following the most recently found token.
+         */
+        public int end() {
+            return end;
+        }
+
+        /**
+         * Returns whether the most recently found token is escaped (starts with
+         * an additional "$").
+         *
+         * @return
+         *     true if the most recently found token is escaped, false
+         *     otherwise.
+         */
+        public boolean isEscaped() {
+            return escaped;
+        }
+
+        /**
+         * Returns the name of the token most recently found by {@link #find()}.
+         * If no token has been found, the behavior of this function is not
+         * defined.
+         *
+         * @return
+         *     The name of the most recently found token.
+         */
+        public String getName() {
+            return input.substring(nameStart, nameEnd);
+        }
+
+        /**
+         * Returns the modifier of the token most recently found by {@link
+         * #find()}. If no token has been found, the behavior of this function
+         * is not defined.
+         *
+         * @return
+         *     The modifier of the most recently found token, or null if that
+         *     token has no modifier.
+         */
+        public String getModifier() {
+
+            if (!hasModifier)
+                return null;
+
+            return input.substring(modifierStart, modifierEnd);
+
+        }
+
+    }
+
+    /**
+     * Applies the given modifier to the given token value, returning the
+     * result. If a modifier is unrecognized, the value is returned untouched.
+     * <p>
+     * The standard modifiers recognized are "UPPER" (convert to uppercase) and
+     * "LOWER" (convert to lowercase). Implementations may define additional
+     * modifiers.
+     *
+     * @param value
+     *     The value of the token to which the modifier applies.
+     *
+     * @param modifier
+     *     The modifier of the token.
+     *
+     * @return
+     *     The modified value, or the original value if the modifier is not
+     *     recognized.
+     */
+    protected String applyModifier(String value, String modifier) {
+
+        switch (modifier) {
+
+            // Switch token to upper-case
+            case "UPPER":
+                return value.toUpperCase();
+
+            // Switch token to lower-case
+            case "LOWER":
+                return value.toLowerCase();
+
+            // Any other modifier leaves the value untouched
+            default:
+                return value;
+
+        }
 
     }
 
@@ -288,8 +523,8 @@ public class TokenFilter {
      *     The string to filter.
      *
      * @return
-     *     A copy of the input string, with any tokens replaced with their
-     *     corresponding values.
+     *     The input string, with any tokens replaced with their corresponding
+     *     values.
      */
     public String filter(String input) {
 
@@ -317,8 +552,8 @@ public class TokenFilter {
      *     The string to filter.
      *
      * @return
-     *     A copy of the input string, with any tokens replaced with their
-     *     corresponding values.
+     *     The input string, with any tokens replaced with their corresponding
+     *     values.
      *
      * @throws GuacamoleTokenUndefinedException
      *     If at least one token in the given string has no corresponding
