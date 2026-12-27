@@ -47,10 +47,10 @@ public class TokenFilter {
      * entire token itself.
      */
     private final Pattern tokenPattern = Pattern.compile( "(.*?)(^|.)"
-            + "(\\$\\{([A-Za-z0-9_]+(?!://)(?=(?::[^:]*)?\\})|"
+            + "(\\$\\{([A-Za-z0-9_]+(?!://)(?=(?::[^:}]*)?\\})|"
             + "[a-z]+:\\/(?:\\/[a-zA-Z0-9_-]+)+"
             + "(?:\\?(?:[^=&?#\\}\\s]+=[^&#:\\}\\s]*(?:&[^=&?#\\}\\s]+=[^&#:\\}\\s]*)*)?)?)"
-            + "(\\:([^:]*))?\\})");
+            + "(\\:([^:}]*))?\\})");
 
     /**
      * The index of the capturing group within tokenPattern which matches

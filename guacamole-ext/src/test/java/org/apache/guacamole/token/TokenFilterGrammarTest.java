@@ -67,6 +67,40 @@ public class TokenFilterGrammarTest {
     }
 
     /**
+     * Verifies modifiers end at the token's closing brace, leaving following
+     * text and tokens to be interpreted independently.
+     */
+    @Test
+    public void testModifierEndsAtClosingBrace() throws GuacamoleException {
+
+        TokenFilter filter = createFilter();
+
+        assertEquals("VALUE-OF-C-Value-of-C",
+                filter.filterStrict("${TOKEN_C:UPPER}-${TOKEN_C}"));
+        assertEquals("VALUE-OF-URL-Value-of-C",
+                filter.filterStrict("${token://path/secret?modifier=value:UPPER}-${TOKEN_C}"));
+        assertEquals("value-of-c}",
+                filter.filter("${TOKEN_C:LOWER}}"));
+        assertEquals("Value-of-C-Value-of-C",
+                filter.filter("${TOKEN_C:BOGUS}-${TOKEN_C}"));
+        assertEquals("-Value-of-C",
+                filter.filterStrict("${UNDEFINED:OPTIONAL}-${TOKEN_C}"));
+        assertEquals("${TOKEN_C:UPPER}-Value-of-C",
+                filter.filter("$${TOKEN_C:UPPER}-${TOKEN_C}"));
+        assertEquals("VALUE-OF-C${TOKEN_C}",
+                filter.filter("${TOKEN_C:UPPER}${TOKEN_C}"));
+
+        try {
+            filter.filterStrict("${TOKEN_C:UPPER}-${UNDEFINED}");
+            fail("The second token must be reported as undefined.");
+        }
+        catch (GuacamoleTokenUndefinedException e) {
+            assertEquals("UNDEFINED", e.getTokenName());
+        }
+
+    }
+
+    /**
      * Verifies that a modifier which is not recognized is ignored, leaving the
      * value of the token substituted unmodified. The value is substituted
      * rather than the token being left as a literal.

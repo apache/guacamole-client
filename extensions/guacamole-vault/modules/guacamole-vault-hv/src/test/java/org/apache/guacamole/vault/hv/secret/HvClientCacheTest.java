@@ -317,7 +317,7 @@ public class HvClientCacheTest {
         final String usernameToken = "vault://secret/records/item";
         final String privateToken = "vault://ssh/issue/role/private_key";
         final String publicToken = "vault://ssh/issue/role/signed_key";
-        config.setParameter("username", "prefix-${GUAC_USERNAME}-${" + usernameToken + ":UPPER}");
+        config.setParameter("username", "prefix-${" + usernameToken + ":UPPER}-${GUAC_USERNAME}");
         config.setParameter("private-key", "${" + privateToken + "}");
         config.setParameter("public-key", "${" + publicToken + "}");
         final TokenFilter filter = new TokenFilter(Map.of("GUAC_USERNAME", "login"));
@@ -332,7 +332,7 @@ public class HvClientCacheTest {
         assertEquals("item-value", tokens.get(usernameToken).get(5, TimeUnit.SECONDS));
         assertEquals("private", tokens.get(privateToken).get(5, TimeUnit.SECONDS));
         assertEquals("certificate", tokens.get(publicToken).get(5, TimeUnit.SECONDS));
-        assertEquals("prefix-login-ITEM-VALUE",
+        assertEquals("prefix-ITEM-VALUE-login",
                 sshRequest.get().get("valid_principals").asText());
         final TokenFilter connectionFilter = new TokenFilter(filter.getTokens());
         connectionFilter.setToken(usernameToken, tokens.get(usernameToken).get());
