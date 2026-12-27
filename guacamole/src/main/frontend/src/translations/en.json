@@ -1277,6 +1277,14 @@
         "FIELD_HEADER_HOSTNAME"         : "Hostname:",
         "FIELD_HEADER_USERNAME"         : "Username:",
         "FIELD_HEADER_PASSWORD"         : "Password:",
+        "FIELD_HEADER_X509_CA_CERT"     : "CA certificate file:",
+        "FIELD_HEADER_X509_CA_CERT_CONTENTS" : "CA certificate (PEM):",
+        "FIELD_HEADER_X509_CA_CRL"      : "CA CRL file:",
+        "FIELD_HEADER_X509_CA_CRL_CONTENTS" : "CA CRL (PEM):",
+        "FIELD_HEADER_X509_CLIENT_CERT" : "Client certificate file:",
+        "FIELD_HEADER_X509_CLIENT_CERT_CONTENTS" : "Client certificate (PEM):",
+        "FIELD_HEADER_X509_CLIENT_KEY"  : "Client private key file:",
+        "FIELD_HEADER_X509_CLIENT_KEY_CONTENTS" : "Client private key (PEM):",
         "FIELD_HEADER_PORT"             : "Port:",
         "FIELD_HEADER_QUALITY_LEVEL"    : "Display quality:",
         "FIELD_HEADER_READ_ONLY"        : "Read-only:",
@@ -1365,7 +1373,8 @@
         "SECTION_HEADER_RECORDING"      : "Screen Recording",
         "SECTION_HEADER_REPEATER"       : "VNC Repeater",
         "SECTION_HEADER_SFTP"           : "SFTP",
-        "SECTION_HEADER_WOL"            : "Wake-on-LAN (WoL)"
+        "SECTION_HEADER_WOL"            : "Wake-on-LAN (WoL)",
+        "SECTION_HEADER_X509"           : "X509 / VeNCrypt"
 
     },
 
