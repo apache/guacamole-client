@@ -72,10 +72,16 @@ public class HistoryTrackingTunnel extends DelegatingGuacamoleTunnel {
     public void close() throws GuacamoleException {
 
         // Set the end date to complete the connection history record
-        this.connectionRecordModel.setEndDate(new Date());
-        this.connectionRecordMapper.updateEndDate(this.connectionRecordModel);
+        try {
+            this.connectionRecordModel.setEndDate(new Date());
+            this.connectionRecordMapper.updateEndDate(this.connectionRecordModel);
+        }
 
-        super.close();
+        // Always close the tunnel, even if history could not be updated
+        finally {
+            super.close();
+        }
+
     }
 
 }
