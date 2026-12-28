@@ -132,6 +132,9 @@ class GuacamoleHTTPTunnelMap {
                     catch (GuacamoleException e) {
                         logger.debug("Unable to close expired HTTP tunnel.", e);
                     }
+                    catch (RuntimeException | Error e) {
+                        logger.error("Unexpected internal error closing expired HTTP tunnel.", e);
+                    }
 
                 }
 

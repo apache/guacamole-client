@@ -75,6 +75,9 @@ public class SharedConnectionDefinition {
             catch (GuacamoleException e) {
                 logger.debug("Unable to close tunnel of shared connection.", e);
             }
+            catch (RuntimeException | Error e) {
+                logger.error("Unexpected internal error closing tunnel of shared connection.", e);
+            }
 
         }
 
