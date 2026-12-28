@@ -63,7 +63,7 @@
                 },
                 {
                     "name"  : "x509-client-key-contents",
-                    "type"  : "MULTILINE"
+                    "type"  : "MULTILINE_PASSWORD"
                 }
             ]
         },

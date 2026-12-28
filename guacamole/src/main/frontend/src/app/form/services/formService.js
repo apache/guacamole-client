@@ -131,6 +131,18 @@ angular.module('form').provider('formService', function formServiceProvider() {
         },
 
         /**
+         * Multiline secret. Render the editable text only after disclosure.
+         *
+         * @see {@link Field.Type.MULTILINE_PASSWORD}
+         * @type FieldType
+         */
+        'MULTILINE_PASSWORD' : {
+            module      : 'form',
+            controller  : 'passwordFieldController',
+            templateUrl : 'app/form/templates/multilinePasswordField.html'
+        },
+
+        /**
          * Field type which allows selection of languages. The languages
          * displayed are the set of languages supported by the Guacamole web
          * application. Legal values are valid language IDs, as dictated by

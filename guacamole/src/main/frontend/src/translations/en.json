@@ -281,6 +281,9 @@
 
     "FORM" : {
 
+        "ACTION_HIDE_SECRET" : "Hide sensitive text",
+        "ACTION_SHOW_SECRET" : "Show or edit sensitive text",
+
         "FIELD_PLACEHOLDER_DATE" : "YYYY-MM-DD",
         "FIELD_PLACEHOLDER_TIME" : "HH:MM:SS",
 
