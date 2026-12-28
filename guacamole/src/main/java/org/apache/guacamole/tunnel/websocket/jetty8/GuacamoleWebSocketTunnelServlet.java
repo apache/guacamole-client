@@ -225,8 +225,9 @@ public abstract class GuacamoleWebSocketTunnelServlet extends WebSocketServlet {
                 catch (GuacamoleException e) {
                     logger.debug("WebSocket tunnel write failed.", e);
                 }
-
-                tunnel.releaseWriter();
+                finally {
+                    tunnel.releaseWriter();
+                }
 
             }
 
@@ -311,6 +312,10 @@ public abstract class GuacamoleWebSocketTunnelServlet extends WebSocketServlet {
                         }
                         catch (IOException e) {
                             logger.debug("WebSocket tunnel read failed due to I/O error.", e);
+                            closeConnection(connection, GuacamoleStatus.SERVER_ERROR);
+                        }
+                        catch (RuntimeException | Error e) {
+                            logger.error("WebSocket tunnel terminated due to an unexpected internal error.", e);
                             closeConnection(connection, GuacamoleStatus.SERVER_ERROR);
                         }
 

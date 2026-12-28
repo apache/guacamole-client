@@ -263,6 +263,10 @@ public abstract class GuacamoleWebSocketTunnelListener implements WebSocketListe
                     logger.debug("I/O error prevents further reads.", e);
                     closeConnection(session, GuacamoleStatus.SERVER_ERROR);
                 }
+                catch (RuntimeException | Error e) {
+                    logger.error("WebSocket tunnel terminated due to an unexpected internal error.", e);
+                    closeConnection(session, GuacamoleStatus.SERVER_ERROR);
+                }
 
             }
 
@@ -327,8 +331,9 @@ public abstract class GuacamoleWebSocketTunnelListener implements WebSocketListe
         catch (GuacamoleException e) {
             logger.debug("WebSocket tunnel write failed.", e);
         }
-
-        tunnel.releaseWriter();
+        finally {
+            tunnel.releaseWriter();
+        }
 
     }
 
