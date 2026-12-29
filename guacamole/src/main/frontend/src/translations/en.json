@@ -281,6 +281,9 @@
 
     "FORM" : {
 
+        "ACTION_HIDE_SECRET" : "Hide sensitive text",
+        "ACTION_SHOW_SECRET" : "Show or edit sensitive text",
+
         "FIELD_PLACEHOLDER_DATE" : "YYYY-MM-DD",
         "FIELD_PLACEHOLDER_TIME" : "HH:MM:SS",
 
@@ -1277,6 +1280,14 @@
         "FIELD_HEADER_HOSTNAME"         : "Hostname:",
         "FIELD_HEADER_USERNAME"         : "Username:",
         "FIELD_HEADER_PASSWORD"         : "Password:",
+        "FIELD_HEADER_X509_CA_CERT"     : "CA certificate file on guacd host:",
+        "FIELD_HEADER_X509_CA_CERT_CONTENTS" : "CA certificate (PEM):",
+        "FIELD_HEADER_X509_CA_CRL"      : "Certificate revocation list file on guacd host:",
+        "FIELD_HEADER_X509_CA_CRL_CONTENTS" : "Certificate revocation list (PEM):",
+        "FIELD_HEADER_X509_CLIENT_CERT" : "Client certificate file on guacd host:",
+        "FIELD_HEADER_X509_CLIENT_CERT_CONTENTS" : "Client certificate (PEM):",
+        "FIELD_HEADER_X509_CLIENT_KEY"  : "Client private key file on guacd host:",
+        "FIELD_HEADER_X509_CLIENT_KEY_CONTENTS" : "Client private key (PEM):",
         "FIELD_HEADER_PORT"             : "Port:",
         "FIELD_HEADER_QUALITY_LEVEL"    : "Display quality:",
         "FIELD_HEADER_READ_ONLY"        : "Read-only:",
@@ -1365,7 +1376,8 @@
         "SECTION_HEADER_RECORDING"      : "Screen Recording",
         "SECTION_HEADER_REPEATER"       : "VNC Repeater",
         "SECTION_HEADER_SFTP"           : "SFTP",
-        "SECTION_HEADER_WOL"            : "Wake-on-LAN (WoL)"
+        "SECTION_HEADER_WOL"            : "Wake-on-LAN (WoL)",
+        "SECTION_HEADER_X509"           : "X.509 / VeNCrypt"
 
     },
 

@@ -137,6 +137,13 @@ angular.module('rest').factory('Field', [function defineField() {
         MULTILINE : 'MULTILINE',
 
         /**
+         * Multiline text whose contents are hidden until explicitly revealed.
+         *
+         * @type String
+         */
+        MULTILINE_PASSWORD : 'MULTILINE_PASSWORD',
+
+        /**
          * The type string associated with parameters that may contain timezone
          * IDs. Valid timezone IDs are dictated by Java:
          * http://docs.oracle.com/javase/7/docs/api/java/util/TimeZone.html#getAvailableIDs%28%29

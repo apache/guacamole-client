@@ -88,6 +88,13 @@ public class Field {
         public static final String MULTILINE = "MULTILINE";
 
         /**
+         * A multiline field whose contents are initially concealed. This
+         * controls presentation only. Access to the value must still be
+         * restricted by the authentication provider.
+         */
+        public static final String MULTILINE_PASSWORD = "MULTILINE_PASSWORD";
+
+        /**
          * A time zone field whose legal values are only valid time zone IDs,
          * as dictated by Java within TimeZone.getAvailableIDs().
          */

@@ -31,6 +31,44 @@
         },
 
         {
+            "name"  : "x509",
+            "fields" : [
+                {
+                    "name"  : "x509-ca-cert",
+                    "type"  : "TEXT"
+                },
+                {
+                    "name"  : "x509-ca-cert-contents",
+                    "type"  : "MULTILINE"
+                },
+                {
+                    "name"  : "x509-ca-crl",
+                    "type"  : "TEXT"
+                },
+                {
+                    "name"  : "x509-ca-crl-contents",
+                    "type"  : "MULTILINE"
+                },
+                {
+                    "name"  : "x509-client-cert",
+                    "type"  : "TEXT"
+                },
+                {
+                    "name"  : "x509-client-cert-contents",
+                    "type"  : "MULTILINE"
+                },
+                {
+                    "name"  : "x509-client-key",
+                    "type"  : "TEXT"
+                },
+                {
+                    "name"  : "x509-client-key-contents",
+                    "type"  : "MULTILINE_PASSWORD"
+                }
+            ]
+        },
+
+        {
             "name"  : "display",
             "fields" : [
                 {
