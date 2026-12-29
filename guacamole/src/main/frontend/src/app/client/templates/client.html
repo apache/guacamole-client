@@ -141,6 +141,12 @@
                     </div>
                 </div>
 
+                <!-- IPMI chassis control -->
+                <div class="menu-section" id="ipmi-settings" ng-if="focusedClient.protocol === 'ipmi'">
+                    <guac-ipmi-control client="focusedClient"
+                                       parameters="menu.connectionParameters"></guac-ipmi-control>
+                </div>
+
                 <!-- Input method -->
                 <div class="menu-section" id="keyboard-settings">
                     <h3>{{'CLIENT.SECTION_HEADER_INPUT_METHOD' | translate}}</h3>

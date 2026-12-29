@@ -12,6 +12,7 @@
                 <h3 class="client-tile-header" ng-if="hasMultipleClients(clientGroup)">
                     <img class="client-tile-shared-indicator" src="images/share-white.svg">
                     <span class="client-tile-name">{{ client.title }}</span>
+                    <guac-ipmi-status client="client" ng-if="client.protocol === 'ipmi'"></guac-ipmi-status>
                     <guac-client-user-count client="client"></guac-client-user-count>
                     <img ng-click="onClose({ '$client' : client })"
                          class="client-tile-disconnect"
@@ -25,6 +26,11 @@
                 <guac-client-notification client="client"></guac-client-notification>
 
                 <guac-client-user-count client="client" ng-if="!hasMultipleClients(clientGroup)"></guac-client-user-count>
+
+                <!-- Always-visible IPMI chassis status -->
+                <div class="ipmi-status-overlay" ng-if="client.protocol === 'ipmi' && !hasMultipleClients(clientGroup)">
+                    <guac-ipmi-status client="client"></guac-ipmi-status>
+                </div>
 
             </div>
 
