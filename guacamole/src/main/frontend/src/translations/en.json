@@ -693,6 +693,7 @@
         "FIELD_HEADER_STATIC_CHANNELS" : "Static channel names:",
         "FIELD_HEADER_TIMEOUT"         : "Connection timeout",
         "FIELD_HEADER_TIMEZONE"        : "Time zone:",
+        "FIELD_HEADER_TYPE_CLIPBOARD_BEFORE_LOGON" : "Type clipboard as keystrokes before logon:",
         "FIELD_HEADER_USERNAME"        : "Username:",
         "FIELD_HEADER_WIDTH"           : "Width:",
         "FIELD_HEADER_WOL_BROADCAST_ADDR" : "Broadcast address for WoL packet:",
