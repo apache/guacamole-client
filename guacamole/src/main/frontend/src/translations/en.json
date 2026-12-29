@@ -1424,6 +1424,10 @@
     },
 
     "SETTINGS_PREFERENCES" : {
+        "FIELD_HEADER_THEME": "Theme:",
+        "THEME_SYSTEM": "Follow system",
+        "THEME_LIGHT": "Light",
+        "THEME_DARK": "Dark",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",

@@ -13,6 +13,16 @@
         <div class='form'>
             <table class='fields'>
                 <tr>
+                    <th><label for="dark-mode">{{'SETTINGS_PREFERENCES.FIELD_HEADER_THEME' | translate}}</label></th>
+                    <td>
+                        <select id="dark-mode" ng-model="preferences.darkMode">
+                            <option value="system">{{'SETTINGS_PREFERENCES.THEME_SYSTEM' | translate}}</option>
+                            <option ng-value="false">{{'SETTINGS_PREFERENCES.THEME_LIGHT' | translate}}</option>
+                            <option ng-value="true">{{'SETTINGS_PREFERENCES.THEME_DARK' | translate}}</option>
+                        </select>
+                    </td>
+                </tr>
+                <tr>
                     <th>{{'SETTINGS_PREFERENCES.FIELD_HEADER_SHOW_RECENT_CONNECTIONS' | translate}}</th>
                     <td><input ng-model="preferences.showRecentConnections" type="checkbox"/></td>
                 </tr>

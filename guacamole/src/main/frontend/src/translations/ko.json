@@ -862,6 +862,10 @@
     },
 
     "SETTINGS_PREFERENCES" : {
+        "FIELD_HEADER_THEME": "테마:",
+        "THEME_SYSTEM": "시스템 설정 따르기",
+        "THEME_LIGHT": "밝게",
+        "THEME_DARK": "어둡게",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",

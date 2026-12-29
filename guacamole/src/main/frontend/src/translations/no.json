@@ -574,6 +574,10 @@
     },
 
     "SETTINGS_PREFERENCES" : {
+        "FIELD_HEADER_THEME": "Tema:",
+        "THEME_SYSTEM": "Følg systemet",
+        "THEME_LIGHT": "Lyst",
+        "THEME_DARK": "Mørkt",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",

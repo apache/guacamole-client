@@ -712,6 +712,10 @@
     },
 
     "SETTINGS_PREFERENCES" : {
+        "FIELD_HEADER_THEME": "テーマ：",
+        "THEME_SYSTEM": "システム設定に従う",
+        "THEME_LIGHT": "ライト",
+        "THEME_DARK": "ダーク",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",

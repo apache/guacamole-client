@@ -395,6 +395,10 @@
     },
 
     "SETTINGS_PREFERENCES" : {
+        "FIELD_HEADER_THEME": "Motīvs:",
+        "THEME_SYSTEM": "Kā sistēmā",
+        "THEME_LIGHT": "Gaišs",
+        "THEME_DARK": "Tumšs",
 
         "FIELD_HEADER_LANGUAGE"                  : "Saskarnes valoda:",
         "FIELD_HEADER_NUMBER_RECENT_CONNECTIONS" : "Rādāmo neseno savienojumu skaits:",

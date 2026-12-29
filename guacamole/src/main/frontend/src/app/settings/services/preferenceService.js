@@ -120,6 +120,14 @@ angular.module('settings').provider('preferenceService', ['$injector',
     this.preferences = {
 
         /**
+         * Follow browser color scheme by default. The original checkbox's
+         * boolean values remain explicit choices for light and dark.
+         *
+         * @type {boolean|string}
+         */
+        darkMode : 'system',
+
+        /**
          * Whether translation of touch to mouse events should emulate an
          * absolute pointer device, or a relative pointer device.
          * 
