@@ -35,6 +35,20 @@
         <link rel="stylesheet" type="text/css" href="<%= htmlWebpackPlugin.files.css[index] %>">
         <% } %>
 
+        <script>
+            // Set the theme before Angular starts to avoid a flash on reload.
+            (function() {
+                var mode = 'system';
+                try {
+                    var prefs = JSON.parse(localStorage.getItem('GUAC_PREFERENCES'));
+                    if (prefs && typeof prefs.darkMode === 'boolean')
+                        mode = prefs.darkMode;
+                }
+                catch (e) { /* No readable browser preference. */ }
+                if (mode === 'system' ? window.matchMedia('(prefers-color-scheme: dark)').matches : mode)
+                    document.documentElement.classList.add('dark-mode');
+            })();
+        </script>
         <!-- Extension CSS (must be able to override webapp CSS) -->
         <link rel="stylesheet" type="text/css" href="app.css?b=${guacamole.build.identifier}">
 

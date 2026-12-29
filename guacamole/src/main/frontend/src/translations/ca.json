@@ -904,6 +904,7 @@
         "FIELD_HEADER_PASSWORD_OLD"       : "Contrasenya actual:",
         "FIELD_HEADER_PASSWORD_NEW"       : "Nova contrasenya:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "Confirmar nova contrasenya:",
+        "FIELD_HEADER_THEME"              : "Tema:",
         "FIELD_HEADER_TIMEZONE"           : "Fus horari:",
         "FIELD_HEADER_USERNAME"           : "Nom d'usuari:",
         
@@ -923,6 +924,10 @@
         "NAME_INPUT_METHOD_NONE" : "@:CLIENT.NAME_INPUT_METHOD_NONE",
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
+
+        "NAME_THEME_DARK"   : "Fosc",
+        "NAME_THEME_LIGHT"  : "Clar",
+        "NAME_THEME_SYSTEM" : "Segueix el sistema",
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Mètode d'introducció per defecte",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Mode d'emulació del ratolí predeterminat",

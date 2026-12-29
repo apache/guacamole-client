@@ -1,0 +1,161 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+/* Browser-local dark appearance. Keep remote desktop pixels untouched. */
+html.dark-mode {
+    color-scheme: dark;
+}
+
+html.dark-mode body {
+    background: #181c23;
+    color: #e5e9f0;
+}
+
+html.dark-mode a {
+    color: #8ec9ff;
+}
+
+html.dark-mode a:visited {
+    color: #c5abf2;
+}
+
+html.dark-mode .header,
+html.dark-mode .notification .title-bar {
+    background: #252b35;
+    border-color: #414956;
+    box-shadow: none;
+}
+
+html.dark-mode .menu,
+html.dark-mode .menu-dropdown .menu-contents,
+html.dark-mode .notification,
+html.dark-mode .login-ui,
+html.dark-mode .login-ui .login-fields .labeled-field input:focus,
+html.dark-mode .clipboard,
+html.dark-mode .client-transfer-manager,
+html.dark-mode .location-chooser,
+html.dark-mode .redirect-field,
+html.dark-mode .terminal-color-scheme-field {
+    background: #252b35;
+    color: #e5e9f0;
+}
+
+html.dark-mode .notification.error,
+html.dark-mode .login-ui.error .login-dialog,
+html.dark-mode .connection-warning {
+    background: #4d3038;
+    color: #ffe1e1;
+}
+
+html.dark-mode div.location,
+html.dark-mode input[type=text],
+html.dark-mode input[type=email],
+html.dark-mode input[type=number],
+html.dark-mode input[type=password],
+html.dark-mode textarea,
+html.dark-mode select {
+    background: #202630;
+    border-color: #657181;
+    color: #f0f3f8;
+}
+
+html.dark-mode input::placeholder,
+html.dark-mode textarea::placeholder {
+    color: #aab3bf;
+}
+
+/* Only adjust monochrome list icons, leaving session thumbnails intact. */
+html.dark-mode .list-item .icon.type,
+html.dark-mode .list-item .icon.expand {
+    filter: brightness(0) invert(90%);
+}
+
+html.dark-mode .user-menu .menu-dropdown .menu-title {
+    background-image: url('images/user-icons/guac-user-white.svg');
+}
+
+html.dark-mode .recent-connections .placeholder {
+    color: #acb6c5;
+    text-shadow: none;
+    opacity: 1;
+}
+
+html.dark-mode .list-item .name,
+html.dark-mode .settings.connections .connection-list a,
+html.dark-mode .menu-dropdown .menu-contents li a,
+html.dark-mode .page-tabs .page-list li a[href],
+html.dark-mode .page-tabs .page-list li a[href]:visited,
+html.dark-mode .section-tabs li a,
+html.dark-mode .section-tabs li a:visited {
+    color: #e5e9f0;
+}
+
+html.dark-mode .list-item .usage,
+html.dark-mode .settings .user-list .disabled,
+html.dark-mode .settings .user-group-list .disabled {
+    color: #acb6c5;
+}
+
+html.dark-mode .list-item.selected,
+html.dark-mode .list-item:not(.selected) .caption:hover,
+html.dark-mode .settings table.session-list tr.session:hover,
+html.dark-mode .page-tabs .page-list li a[href]:hover,
+html.dark-mode .section-tabs li a:hover,
+html.dark-mode .menu-dropdown .menu-contents li a:hover,
+html.dark-mode .client .filesystem-menu .file:hover {
+    background: #394759;
+}
+
+html.dark-mode .page-tabs .page-list li a[href].current,
+html.dark-mode .section-tabs li a.current {
+    background: #45556a;
+}
+
+html.dark-mode .page-tabs .page-list ul,
+html.dark-mode .section-tabs ul,
+html.dark-mode .menu-dropdown,
+html.dark-mode .settings .attributes .form,
+html.dark-mode .manage .related-objects,
+html.dark-mode table.sorted th {
+    background: #2b3340;
+    border-color: #414956;
+}
+
+html.dark-mode table.sorted th,
+html.dark-mode table.sorted td,
+html.dark-mode .preferences .form .fields {
+    border-color: #4b5665;
+}
+
+html.dark-mode .login-ui p.login-error,
+html.dark-mode .import-error {
+    color: #ffadad;
+}
+
+html.dark-mode .pcr-app {
+    color-scheme: light;
+}
+
+#other-connections button.client-panel-handle {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+}

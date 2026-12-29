@@ -589,6 +589,7 @@
         "FIELD_HEADER_PASSWORD_OLD"       : "Nåværende Passord:",
         "FIELD_HEADER_PASSWORD_NEW"       : "Nytt Passord:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "Verifiser Nytt Passord:",
+        "FIELD_HEADER_THEME"              : "Tema:",
         "FIELD_HEADER_USERNAME"           : "Brukernavn:",
     
         "HELP_DEFAULT_INPUT_METHOD" : "Standard inndatametode bestemmer hvordan tastetrykk mottas av Guacamole. Det kan være nødvendig å endre på dette når du bruker mobile enheter eller IME. Denne instillingen kan overstyres på hver forbindelse i Guacamolemenyen.",
@@ -606,6 +607,10 @@
         "NAME_INPUT_METHOD_NONE" : "@:CLIENT.NAME_INPUT_METHOD_NONE",
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
+
+        "NAME_THEME_DARK"   : "Mørkt",
+        "NAME_THEME_LIGHT"  : "Lyst",
+        "NAME_THEME_SYSTEM" : "Følg systemet",
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Standard Innenhet",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Standard Metode For Musemulering",

@@ -898,6 +898,7 @@
         "FIELD_HEADER_PASSWORD_OLD"       : "Senha Atual:",
         "FIELD_HEADER_PASSWORD_NEW"       : "Nova Senha:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "Confirme a Nova Senha:",
+        "FIELD_HEADER_THEME"              : "Tema:",
         "FIELD_HEADER_TIMEZONE"           : "Fuso Horário:",
         "FIELD_HEADER_USERNAME"           : "Usuário:",
         
@@ -916,6 +917,10 @@
         "NAME_INPUT_METHOD_NONE" : "@:CLIENT.NAME_INPUT_METHOD_NONE",
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
+
+        "NAME_THEME_DARK"   : "Escuro",
+        "NAME_THEME_LIGHT"  : "Claro",
+        "NAME_THEME_SYSTEM" : "Seguir o sistema",
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Método de Entrada Padrão",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Modo de Emulação de Mouse Padrão",

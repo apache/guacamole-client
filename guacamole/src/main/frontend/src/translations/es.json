@@ -904,6 +904,7 @@
         "FIELD_HEADER_PASSWORD_OLD"       : "Contraseña actual:",
         "FIELD_HEADER_PASSWORD_NEW"       : "Nueva Contraseña:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "Confirmar Nueva contraseña:",
+        "FIELD_HEADER_THEME"              : "Tema:",
         "FIELD_HEADER_TIMEZONE"           : "Zona horaria:",
         "FIELD_HEADER_USERNAME"           : "Usuario:",
 
@@ -922,6 +923,10 @@
         "NAME_INPUT_METHOD_NONE" : "@:CLIENT.NAME_INPUT_METHOD_NONE",
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
+
+        "NAME_THEME_DARK"   : "Oscuro",
+        "NAME_THEME_LIGHT"  : "Claro",
+        "NAME_THEME_SYSTEM" : "Seguir el sistema",
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Método de entrada por defecto",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Modo de emulación de ratón por Defecto",

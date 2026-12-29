@@ -1069,6 +1069,7 @@
         "FIELD_HEADER_PASSWORD_NEW"              : "Nové heslo:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN"        : "Potvrďte nové heslo:",
         "FIELD_HEADER_SHOW_RECENT_CONNECTIONS"   : "Zobrazit poslední připojení:",
+        "FIELD_HEADER_THEME"                     : "Motiv:",
         "FIELD_HEADER_TIMEZONE"                  : "Časové pásmo:",
         "FIELD_HEADER_USERNAME"                  : "Uživatelské jméno:",
         
@@ -1089,6 +1090,10 @@
         "NAME_INPUT_METHOD_NONE" : "@:CLIENT.NAME_INPUT_METHOD_NONE",
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
+
+        "NAME_THEME_DARK"   : "Tmavý",
+        "NAME_THEME_LIGHT"  : "Světlý",
+        "NAME_THEME_SYSTEM" : "Podle systému",
 
         "SECTION_HEADER_APPEARANCE"           : "Vzhled",
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Výchozí metoda vstupu",

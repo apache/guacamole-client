@@ -727,6 +727,7 @@
         "FIELD_HEADER_PASSWORD_OLD"       : "現在のパスワード:",
         "FIELD_HEADER_PASSWORD_NEW"       : "新しいパスワード:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "新しいパスワード（確認）:",
+        "FIELD_HEADER_THEME"              : "テーマ：",
         "FIELD_HEADER_TIMEZONE"           : "タイムゾーン:",
         "FIELD_HEADER_USERNAME"           : "ユーザ名:",
         
@@ -745,6 +746,10 @@
         "NAME_INPUT_METHOD_NONE" : "@:CLIENT.NAME_INPUT_METHOD_NONE",
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
+
+        "NAME_THEME_DARK"   : "ダーク",
+        "NAME_THEME_LIGHT"  : "ライト",
+        "NAME_THEME_SYSTEM" : "システム設定に従う",
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "デフォルトの入力方法",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "デフォルトのマウスエミュレーションモード",

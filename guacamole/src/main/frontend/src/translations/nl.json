@@ -608,6 +608,7 @@
         "FIELD_HEADER_PASSWORD_OLD"       : "Huidig Wachtwoord:",
         "FIELD_HEADER_PASSWORD_NEW"       : "Nieuw Wachtwoord:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "Bevestig Nieuw Wachtwoord:",
+        "FIELD_HEADER_THEME"              : "Thema:",
         "FIELD_HEADER_USERNAME"           : "Gebruikersnaam:",
 
         "HELP_DEFAULT_INPUT_METHOD" : "De standaard invoer methode bepaalt hoe toetsenbord gebeurtenissen ontvangen worden door Guacamole. Het veranderen van deze instelling kan nodig zijn bij gebruik van een mobiel apparaat of wanneer er via een IME getypt wordt. Deze instelling kan per verbinding worden overschreven via het Guacamole menu.",
@@ -625,6 +626,10 @@
         "NAME_INPUT_METHOD_NONE" : "@:CLIENT.NAME_INPUT_METHOD_NONE",
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
+
+        "NAME_THEME_DARK"   : "Donker",
+        "NAME_THEME_LIGHT"  : "Licht",
+        "NAME_THEME_SYSTEM" : "Systeem volgen",
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Standaard Invoer Methode",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Standaard Muis Emulatie Modus",

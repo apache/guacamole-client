@@ -403,6 +403,7 @@
         "FIELD_HEADER_PASSWORD_NEW"              : "Jaunā parole:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN"        : "Apstipriniet jauno paroli:",
         "FIELD_HEADER_SHOW_RECENT_CONNECTIONS"   : "Rādīt nesenos savienojumus:",
+        "FIELD_HEADER_THEME"                     : "Motīvs:",
         "FIELD_HEADER_TIMEZONE"                  : "Laika josla:",
         "FIELD_HEADER_USERNAME"                  : "Lietotājvārds:",
         
@@ -414,6 +415,10 @@
 
         "INFO_PASSWORD_CHANGED" : "Parole nomainīta.",
         "INFO_PREFERENCE_ATTRIBUTES_CHANGED" : "Lietotāja iestatījumi saglabāti.",
+
+        "NAME_THEME_DARK"   : "Tumšs",
+        "NAME_THEME_LIGHT"  : "Gaišs",
+        "NAME_THEME_SYSTEM" : "Kā sistēmā",
 
         "SECTION_HEADER_APPEARANCE"           : "Izskats",
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Noklusējuma ievades metode",
