@@ -106,6 +106,39 @@ public interface VaultSecretService {
             String name) throws GuacamoleException;
 
     /**
+     * Retrieves a secret with the connection configuration and tokens already
+     * available to the connection. Implementations that do not need this
+     * additional context may use the existing contextual lookup.
+     *
+     * @param userContext
+     *     The user context associated with the connection.
+     *
+     * @param connectable
+     *     The connection or connection group being connected.
+     *
+     * @param name
+     *     The name of the secret to retrieve.
+     *
+     * @param config
+     *     The connection configuration, or null if unavailable.
+     *
+     * @param filter
+     *     The tokens already supplied to the connection.
+     *
+     * @return
+     *     A Future containing the secret value, or containing null if no
+     *     secret exists.
+     *
+     * @throws GuacamoleException
+     *     If the secret cannot be retrieved due to an error.
+     */
+    default Future<String> getValue(UserContext userContext, Connectable connectable,
+            String name, GuacamoleConfiguration config, TokenFilter filter)
+            throws GuacamoleException {
+        return getValue(userContext, connectable, name);
+    }
+
+    /**
      * Returns a map of token names to corresponding Futures which eventually
      * complete with the value of that token, where each token is dynamically
      * defined based on connection parameters. If a vault implementation allows
