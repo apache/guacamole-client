@@ -862,10 +862,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "테마:",
-        "THEME_SYSTEM": "시스템 설정 따르기",
-        "THEME_LIGHT": "밝게",
-        "THEME_DARK": "어둡게",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",
@@ -881,6 +877,7 @@
         "FIELD_HEADER_PASSWORD_OLD"       : "현재 패스워드:",
         "FIELD_HEADER_PASSWORD_NEW"       : "새 패스워드:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "새 패스워드 확인:",
+        "FIELD_HEADER_THEME"              : "테마:",
         "FIELD_HEADER_TIMEZONE"           : "시간대:",
         "FIELD_HEADER_USERNAME"           : "사용자 이름:",
 
@@ -902,7 +899,11 @@
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "기본 입력 방법",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "기본 마우스 에뮬레이션 방법",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "패스워드 변경"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "패스워드 변경",
+
+        "THEME_DARK"   : "어둡게",
+        "THEME_LIGHT"  : "밝게",
+        "THEME_SYSTEM" : "시스템 설정 따르기"
 
     },
 

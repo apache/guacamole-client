@@ -1424,10 +1424,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "Theme:",
-        "THEME_SYSTEM": "Follow system",
-        "THEME_LIGHT": "Light",
-        "THEME_DARK": "Dark",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",
@@ -1446,6 +1442,7 @@
         "FIELD_HEADER_PASSWORD_NEW"              : "New Password:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN"        : "Confirm New Password:",
         "FIELD_HEADER_SHOW_RECENT_CONNECTIONS"   : "Display Recent Connections:",
+        "FIELD_HEADER_THEME"                     : "Theme:",
         "FIELD_HEADER_TIMEZONE"                  : "Timezone:",
         "FIELD_HEADER_USERNAME"                  : "Username:",
         
@@ -1470,7 +1467,11 @@
         "SECTION_HEADER_APPEARANCE"           : "Appearance",
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Default Input Method",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Default Mouse Emulation Mode",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Change Password"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Change Password",
+
+        "THEME_DARK"   : "Dark",
+        "THEME_LIGHT"  : "Light",
+        "THEME_SYSTEM" : "Follow system"
 
     },
 

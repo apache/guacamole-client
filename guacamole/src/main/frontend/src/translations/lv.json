@@ -395,10 +395,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "Motīvs:",
-        "THEME_SYSTEM": "Kā sistēmā",
-        "THEME_LIGHT": "Gaišs",
-        "THEME_DARK": "Tumšs",
 
         "FIELD_HEADER_LANGUAGE"                  : "Saskarnes valoda:",
         "FIELD_HEADER_NUMBER_RECENT_CONNECTIONS" : "Rādāmo neseno savienojumu skaits:",
@@ -407,6 +403,7 @@
         "FIELD_HEADER_PASSWORD_NEW"              : "Jaunā parole:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN"        : "Apstipriniet jauno paroli:",
         "FIELD_HEADER_SHOW_RECENT_CONNECTIONS"   : "Rādīt nesenos savienojumus:",
+        "FIELD_HEADER_THEME"                     : "Motīvs:",
         "FIELD_HEADER_TIMEZONE"                  : "Laika josla:",
         "FIELD_HEADER_USERNAME"                  : "Lietotājvārds:",
         
@@ -422,7 +419,11 @@
         "SECTION_HEADER_APPEARANCE"           : "Izskats",
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Noklusējuma ievades metode",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Noklusējuma peles emulācijas režīms",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Mainīt paroli"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Mainīt paroli",
+
+        "THEME_DARK"   : "Tumšs",
+        "THEME_LIGHT"  : "Gaišs",
+        "THEME_SYSTEM" : "Kā sistēmā"
 
     },
 

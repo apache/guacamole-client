@@ -1053,10 +1053,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "主题：",
-        "THEME_SYSTEM": "跟随系统",
-        "THEME_LIGHT": "浅色",
-        "THEME_DARK": "深色",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",
@@ -1075,6 +1071,7 @@
         "FIELD_HEADER_PASSWORD_NEW"       : "新密码：",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "确认新密码：",
         "FIELD_HEADER_SHOW_RECENT_CONNECTIONS"   : "显示最近的连接：",
+        "FIELD_HEADER_THEME"              : "主题：",
         "FIELD_HEADER_TIMEZONE"           : "时区：",
         "FIELD_HEADER_USERNAME"           : "用户名：",
         
@@ -1099,7 +1096,11 @@
         "SECTION_HEADER_APPEARANCE"           : "外观",
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "缺省输入法",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "缺省鼠标模拟方式",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "更改密码"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "更改密码",
+
+        "THEME_DARK"   : "深色",
+        "THEME_LIGHT"  : "浅色",
+        "THEME_SYSTEM" : "跟随系统"
 
     },
 

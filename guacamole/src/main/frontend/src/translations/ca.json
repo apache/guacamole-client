@@ -898,16 +898,13 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "Tema:",
-        "THEME_SYSTEM": "Segueix el sistema",
-        "THEME_LIGHT": "Clar",
-        "THEME_DARK": "Fosc",
 
         "FIELD_HEADER_LANGUAGE"           : "Llenguatge de visualització:",
         "FIELD_HEADER_PASSWORD"           : "Contrasenya:",
         "FIELD_HEADER_PASSWORD_OLD"       : "Contrasenya actual:",
         "FIELD_HEADER_PASSWORD_NEW"       : "Nova contrasenya:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "Confirmar nova contrasenya:",
+        "FIELD_HEADER_THEME"              : "Tema:",
         "FIELD_HEADER_TIMEZONE"           : "Fus horari:",
         "FIELD_HEADER_USERNAME"           : "Nom d'usuari:",
         
@@ -930,7 +927,11 @@
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Mètode d'introducció per defecte",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Mode d'emulació del ratolí predeterminat",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Canvi de contrasenya"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Canvi de contrasenya",
+
+        "THEME_DARK"   : "Fosc",
+        "THEME_LIGHT"  : "Clar",
+        "THEME_SYSTEM" : "Segueix el sistema"
 
     },
 

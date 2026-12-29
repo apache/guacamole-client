@@ -998,10 +998,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "Design:",
-        "THEME_SYSTEM": "Systemeinstellung verwenden",
-        "THEME_LIGHT": "Hell",
-        "THEME_DARK": "Dunkel",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",
@@ -1018,6 +1014,7 @@
         "FIELD_HEADER_PASSWORD_OLD"       : "Aktuelles Passwort:",
         "FIELD_HEADER_PASSWORD_NEW"       : "Neues Passwort:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "Passwort wiederholen:",
+        "FIELD_HEADER_THEME"              : "Design:",
         "FIELD_HEADER_TIMEZONE"           : "Zeitzone:",
         "FIELD_HEADER_USERNAME"           : "Benutzername:",
         
@@ -1040,7 +1037,11 @@
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Standard Eingabemethode",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Standard Mausemulationsmodus",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Passwort ändern"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Passwort ändern",
+
+        "THEME_DARK"   : "Dunkel",
+        "THEME_LIGHT"  : "Hell",
+        "THEME_SYSTEM" : "Systemeinstellung verwenden"
 
     },
 

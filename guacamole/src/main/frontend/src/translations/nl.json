@@ -593,10 +593,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "Thema:",
-        "THEME_SYSTEM": "Systeem volgen",
-        "THEME_LIGHT": "Licht",
-        "THEME_DARK": "Donker",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",
@@ -612,6 +608,7 @@
         "FIELD_HEADER_PASSWORD_OLD"       : "Huidig Wachtwoord:",
         "FIELD_HEADER_PASSWORD_NEW"       : "Nieuw Wachtwoord:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "Bevestig Nieuw Wachtwoord:",
+        "FIELD_HEADER_THEME"              : "Thema:",
         "FIELD_HEADER_USERNAME"           : "Gebruikersnaam:",
 
         "HELP_DEFAULT_INPUT_METHOD" : "De standaard invoer methode bepaalt hoe toetsenbord gebeurtenissen ontvangen worden door Guacamole. Het veranderen van deze instelling kan nodig zijn bij gebruik van een mobiel apparaat of wanneer er via een IME getypt wordt. Deze instelling kan per verbinding worden overschreven via het Guacamole menu.",
@@ -632,7 +629,11 @@
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Standaard Invoer Methode",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Standaard Muis Emulatie Modus",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Wijzig Wachtwoord"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Wijzig Wachtwoord",
+
+        "THEME_DARK"   : "Donker",
+        "THEME_LIGHT"  : "Licht",
+        "THEME_SYSTEM" : "Systeem volgen"
 
     },
 

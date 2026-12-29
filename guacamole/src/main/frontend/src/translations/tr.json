@@ -1099,10 +1099,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "Tema:",
-        "THEME_SYSTEM": "Sistemi izle",
-        "THEME_LIGHT": "Açık",
-        "THEME_DARK": "Koyu",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",
@@ -1121,6 +1117,7 @@
         "FIELD_HEADER_PASSWORD_NEW"              : "Yeni Parola:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN"        : "Yeni Parolayı Onayla:",
         "FIELD_HEADER_SHOW_RECENT_CONNECTIONS"   : "Son Bağlantıları Görüntüle:",
+        "FIELD_HEADER_THEME"                     : "Tema:",
         "FIELD_HEADER_TIMEZONE"                  : "Saat dilimi:",
         "FIELD_HEADER_USERNAME"                  : "Kullanıcı adı:",
 
@@ -1145,7 +1142,11 @@
         "SECTION_HEADER_APPEARANCE"           : "Görünüm",
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Varsayılan Giriş Yöntemi",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Varsayılan Fare Öykünme Biçimi",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Parolayı Değiştir"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Parolayı Değiştir",
+
+        "THEME_DARK"   : "Koyu",
+        "THEME_LIGHT"  : "Açık",
+        "THEME_SYSTEM" : "Sistemi izle"
 
     },
 

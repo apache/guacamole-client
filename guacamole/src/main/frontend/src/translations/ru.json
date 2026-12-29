@@ -802,10 +802,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "Тема:",
-        "THEME_SYSTEM": "Как в системе",
-        "THEME_LIGHT": "Светлая",
-        "THEME_DARK": "Тёмная",
 
         "ACTION_ACKNOWLEDGE"     : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"          : "@:APP.ACTION_CANCEL",
@@ -821,6 +817,7 @@
         "FIELD_HEADER_PASSWORD_OLD"       : "Текущий пароль:",
         "FIELD_HEADER_PASSWORD_NEW"       : "Новый пароль:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "Повтор нового пароля:",
+        "FIELD_HEADER_THEME"              : "Тема:",
         "FIELD_HEADER_TIMEZONE"           : "Часовой пояс:",
         "FIELD_HEADER_USERNAME"           : "Имя пользователя:",
 
@@ -842,7 +839,11 @@
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Метод ввода по умолчанию",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Режим эмуляции мыши по умолчанию",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Изменить пароль"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Изменить пароль",
+
+        "THEME_DARK"   : "Тёмная",
+        "THEME_LIGHT"  : "Светлая",
+        "THEME_SYSTEM" : "Как в системе"
 
     },
 

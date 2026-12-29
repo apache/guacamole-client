@@ -921,10 +921,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "Motyw:",
-        "THEME_SYSTEM": "Zgodny z systemem",
-        "THEME_LIGHT": "Jasny",
-        "THEME_DARK": "Ciemny",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",
@@ -941,6 +937,7 @@
         "FIELD_HEADER_PASSWORD_OLD"       : "Obecne Hasło:",
         "FIELD_HEADER_PASSWORD_NEW"       : "Nowe Hasło:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "Powtórz Nowe Hasło:",
+        "FIELD_HEADER_THEME"              : "Motyw:",
         "FIELD_HEADER_TIMEZONE"           : "Strefa Czasowa:",
         "FIELD_HEADER_USERNAME"           : "Użytkownik:",
 
@@ -963,7 +960,11 @@
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Domyślna Metoda Wprowadzania",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Domyślny Tryb Emulacji Myszy",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Zmień Hasło"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Zmień Hasło",
+
+        "THEME_DARK"   : "Ciemny",
+        "THEME_LIGHT"  : "Jasny",
+        "THEME_SYSTEM" : "Zgodny z systemem"
 
     },
 

@@ -1044,10 +1044,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "Tema:",
-        "THEME_SYSTEM": "Segui il sistema",
-        "THEME_LIGHT": "Chiaro",
-        "THEME_DARK": "Scuro",
 
         "ACTION_ACKNOWLEDGE"                      : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"                           : "@:APP.ACTION_CANCEL",
@@ -1060,6 +1056,7 @@
 
         "HELP_LOCALE"                             : "Le opzioni seguenti sono correlate alle impostazioni locali dell'utente e influenzeranno il modo in cui vengono visualizzate varie parti dell'interfaccia",
         "FIELD_HEADER_LANGUAGE"                   : "Lingua dell'interfaccia:",
+        "FIELD_HEADER_THEME"                      : "Tema:",
         "FIELD_HEADER_TIMEZONE"                   : "Fuso orario:",
         "FIELD_HEADER_PASSWORD"                   : "Password:",
         "FIELD_HEADER_PASSWORD_OLD"               : "Password Attuale:",
@@ -1090,7 +1087,11 @@
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Metodo di immissione predefinito",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Modalità di emulazione del mouse predefinita",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Modifica Password"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Modifica Password",
+
+        "THEME_DARK"   : "Scuro",
+        "THEME_LIGHT"  : "Chiaro",
+        "THEME_SYSTEM" : "Segui il sistema"
 
     },
 

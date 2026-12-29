@@ -883,10 +883,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "Tema:",
-        "THEME_SYSTEM": "Seguir o sistema",
-        "THEME_LIGHT": "Claro",
-        "THEME_DARK": "Escuro",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",
@@ -902,6 +898,7 @@
         "FIELD_HEADER_PASSWORD_OLD"       : "Senha Atual:",
         "FIELD_HEADER_PASSWORD_NEW"       : "Nova Senha:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "Confirme a Nova Senha:",
+        "FIELD_HEADER_THEME"              : "Tema:",
         "FIELD_HEADER_TIMEZONE"           : "Fuso Horário:",
         "FIELD_HEADER_USERNAME"           : "Usuário:",
         
@@ -923,7 +920,11 @@
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Método de Entrada Padrão",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Modo de Emulação de Mouse Padrão",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Alterar Senha"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Alterar Senha",
+
+        "THEME_DARK"   : "Escuro",
+        "THEME_LIGHT"  : "Claro",
+        "THEME_SYSTEM" : "Seguir o sistema"
 
     },
 

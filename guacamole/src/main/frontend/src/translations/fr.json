@@ -1045,10 +1045,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "Thème :",
-        "THEME_SYSTEM": "Suivre le système",
-        "THEME_LIGHT": "Clair",
-        "THEME_DARK": "Sombre",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",
@@ -1067,6 +1063,7 @@
         "FIELD_HEADER_PASSWORD_NEW"              : "Nouveau mot de passe\u202F:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN"        : "Confirmer nouveau mot de passe\u202F:",
         "FIELD_HEADER_SHOW_RECENT_CONNECTIONS"   : "Afficher les connexions récentes\u202F:",
+        "FIELD_HEADER_THEME"                     : "Thème :",
         "FIELD_HEADER_TIMEZONE"                  : "Fuseau horaire\u202F:",
         "FIELD_HEADER_USERNAME"                  : "Identifiant\u202F:",
 
@@ -1091,7 +1088,11 @@
         "SECTION_HEADER_APPEARANCE"           : "Apparence",
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Méthode de saisie par défaut",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Mode d'émulation de la souris par défaut",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Modifier Mot de passe"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Modifier Mot de passe",
+
+        "THEME_DARK"   : "Sombre",
+        "THEME_LIGHT"  : "Clair",
+        "THEME_SYSTEM" : "Suivre le système"
 
     },
 

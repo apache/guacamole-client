@@ -1051,10 +1051,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "Motiv:",
-        "THEME_SYSTEM": "Podle systému",
-        "THEME_LIGHT": "Světlý",
-        "THEME_DARK": "Tmavý",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",
@@ -1073,6 +1069,7 @@
         "FIELD_HEADER_PASSWORD_NEW"              : "Nové heslo:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN"        : "Potvrďte nové heslo:",
         "FIELD_HEADER_SHOW_RECENT_CONNECTIONS"   : "Zobrazit poslední připojení:",
+        "FIELD_HEADER_THEME"                     : "Motiv:",
         "FIELD_HEADER_TIMEZONE"                  : "Časové pásmo:",
         "FIELD_HEADER_USERNAME"                  : "Uživatelské jméno:",
         
@@ -1097,7 +1094,11 @@
         "SECTION_HEADER_APPEARANCE"           : "Vzhled",
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Výchozí metoda vstupu",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Výchozí mód emulace myši",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Změnit heslo"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Změnit heslo",
+
+        "THEME_DARK"   : "Tmavý",
+        "THEME_LIGHT"  : "Světlý",
+        "THEME_SYSTEM" : "Podle systému"
 
     },
 

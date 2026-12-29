@@ -712,10 +712,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "テーマ：",
-        "THEME_SYSTEM": "システム設定に従う",
-        "THEME_LIGHT": "ライト",
-        "THEME_DARK": "ダーク",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",
@@ -731,6 +727,7 @@
         "FIELD_HEADER_PASSWORD_OLD"       : "現在のパスワード:",
         "FIELD_HEADER_PASSWORD_NEW"       : "新しいパスワード:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "新しいパスワード（確認）:",
+        "FIELD_HEADER_THEME"              : "テーマ：",
         "FIELD_HEADER_TIMEZONE"           : "タイムゾーン:",
         "FIELD_HEADER_USERNAME"           : "ユーザ名:",
         
@@ -752,7 +749,11 @@
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "デフォルトの入力方法",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "デフォルトのマウスエミュレーションモード",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "パスワード変更"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "パスワード変更",
+
+        "THEME_DARK"   : "ダーク",
+        "THEME_LIGHT"  : "ライト",
+        "THEME_SYSTEM" : "システム設定に従う"
 
     },
 

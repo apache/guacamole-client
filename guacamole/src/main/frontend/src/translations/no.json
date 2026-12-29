@@ -574,10 +574,6 @@
     },
 
     "SETTINGS_PREFERENCES" : {
-        "FIELD_HEADER_THEME": "Tema:",
-        "THEME_SYSTEM": "Følg systemet",
-        "THEME_LIGHT": "Lyst",
-        "THEME_DARK": "Mørkt",
 
         "ACTION_ACKNOWLEDGE"        : "@:APP.ACTION_ACKNOWLEDGE",
         "ACTION_CANCEL"             : "@:APP.ACTION_CANCEL",
@@ -593,6 +589,7 @@
         "FIELD_HEADER_PASSWORD_OLD"       : "Nåværende Passord:",
         "FIELD_HEADER_PASSWORD_NEW"       : "Nytt Passord:",
         "FIELD_HEADER_PASSWORD_NEW_AGAIN" : "Verifiser Nytt Passord:",
+        "FIELD_HEADER_THEME"              : "Tema:",
         "FIELD_HEADER_USERNAME"           : "Brukernavn:",
     
         "HELP_DEFAULT_INPUT_METHOD" : "Standard inndatametode bestemmer hvordan tastetrykk mottas av Guacamole. Det kan være nødvendig å endre på dette når du bruker mobile enheter eller IME. Denne instillingen kan overstyres på hver forbindelse i Guacamolemenyen.",
@@ -613,7 +610,11 @@
 
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Standard Innenhet",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Standard Metode For Musemulering",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Endre Passord"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Endre Passord",
+
+        "THEME_DARK"   : "Mørkt",
+        "THEME_LIGHT"  : "Lyst",
+        "THEME_SYSTEM" : "Følg systemet"
 
     },
 
