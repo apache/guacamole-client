@@ -562,7 +562,7 @@ public abstract class AbstractGuacamoleTunnelService implements GuacamoleTunnelS
         }
 
         // Execute cleanup if socket could not be created
-        catch (GuacamoleException e) {
+        catch (GuacamoleException | RuntimeException | Error e) {
             cleanupTask.run();
             throw e;
         }

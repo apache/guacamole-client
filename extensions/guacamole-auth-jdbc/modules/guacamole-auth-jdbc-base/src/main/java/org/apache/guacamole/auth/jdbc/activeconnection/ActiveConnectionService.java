@@ -121,9 +121,10 @@ public class ActiveConnectionService
         
         if (hasObjectPermissions(user, identifier, ObjectPermission.Type.DELETE)) {
 
-            // Close connection if not already closed
+            // Always close the tunnel, even if its socket is already closed, to
+            // ensure the active connection is released
             GuacamoleTunnel tunnel = activeConnection.getTunnel();
-            if (tunnel != null && tunnel.isOpen())
+            if (tunnel != null)
                 tunnel.close();
 
         }

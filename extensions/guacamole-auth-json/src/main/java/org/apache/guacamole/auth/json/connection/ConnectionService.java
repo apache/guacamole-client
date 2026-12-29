@@ -128,8 +128,8 @@ public class ConnectionService {
     }
 
     /**
-     * Closes all tunnels within the given connection. If a GuacamoleException
-     * is thrown by any tunnel during closure, that exception is ignored.
+     * Closes all tunnels within the given connection. If an exception is
+     * thrown by any tunnel during closure, that exception is ignored.
      *
      * @param tunnels
      *     The Collection of tunnels to close.
@@ -142,6 +142,9 @@ public class ConnectionService {
             }
             catch (GuacamoleException e) {
                 logger.debug("Failure to close tunnel masked by closeAll().", e);
+            }
+            catch (RuntimeException | Error e) {
+                logger.error("Unexpected internal error closing tunnel masked by closeAll().", e);
             }
         }
 

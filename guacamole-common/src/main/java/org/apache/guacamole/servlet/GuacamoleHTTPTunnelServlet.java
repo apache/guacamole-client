@@ -487,6 +487,14 @@ public abstract class GuacamoleHTTPTunnelServlet extends HttpServlet {
             tunnel.close();
 
         }
+        catch (RuntimeException | Error e) {
+
+            // Deregister and close
+            deregisterTunnel(tunnelSessionToken);
+            tunnel.close();
+
+            throw e;
+        }
         finally {
             tunnel.releaseReader();
         }
@@ -569,6 +577,14 @@ public abstract class GuacamoleHTTPTunnelServlet extends HttpServlet {
             tunnel.close();
 
             throw new GuacamoleServerException("I/O Error sending data to server: " + e.getMessage(), e);
+        }
+        catch (RuntimeException | Error e) {
+
+            // Deregister and close
+            deregisterTunnel(tunnelSessionToken);
+            tunnel.close();
+
+            throw e;
         }
         finally {
             tunnel.releaseWriter();

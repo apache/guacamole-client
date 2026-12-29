@@ -298,6 +298,9 @@ public class GuacamoleSession {
             catch (GuacamoleException e) {
                 logger.debug("Unable to close tunnel.", e);
             }
+            catch (RuntimeException | Error e) {
+                logger.error("Unexpected internal error closing tunnel.", e);
+            }
         }
 
         // Invalidate all user contextx
