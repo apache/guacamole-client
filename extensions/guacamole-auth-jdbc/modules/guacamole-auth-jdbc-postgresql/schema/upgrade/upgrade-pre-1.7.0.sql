@@ -22,3 +22,11 @@
 --
 
 ALTER TABLE guacamole_connection_parameter ALTER COLUMN parameter_value TYPE VARCHAR(8192), ALTER COLUMN parameter_value SET NOT NULL;
+
+--
+-- Add new system-level audit permission
+--
+
+ALTER TYPE guacamole_system_permission_type
+    ADD VALUE IF NOT EXISTS 'VIEW_ACTIVE_CONNECTION_USERS'
+    BEFORE 'ADMINISTER';
