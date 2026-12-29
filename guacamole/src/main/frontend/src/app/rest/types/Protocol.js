@@ -114,6 +114,29 @@ angular.module('rest').factory('Protocol', ['$injector', function defineProtocol
         return Protocol.getNamespace(protocolName) + '.NAME';
     };
 
+    /**
+     * Validates the destination both when saved and when displayed, as a
+     * connection may have been created by a different client.
+     *
+     * @param {String} value
+     *     The proposed web link destination.
+     *
+     * @returns {String}
+     *     The absolute HTTP(S) URL or null if the destination is invalid.
+     */
+    Protocol.getWebLinkURL = function getWebLinkURL(value) {
+        try {
+            const url = new URL(value);
+            if ((url.protocol === 'https:' || url.protocol === 'http:')
+                    && !url.username && !url.password)
+                return url.href;
+        }
+        catch (e) {
+            // Relative and malformed URLs do not identify a destination.
+        }
+        return null;
+    };
+
     return Protocol;
 
 }]);

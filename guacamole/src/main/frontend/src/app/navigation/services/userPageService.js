@@ -104,6 +104,13 @@ angular.module('navigation').factory('userPageService', ['$injector',
 
         // Add pages for all child connections
         angular.forEach(connectionGroup.childConnections, function addConnectionPage(connection) {
+            // A link requires an explicit click. Never navigate outside
+            // Guacamole automatically after login.
+            if (connection.protocol === 'web-link') {
+                clientPages.push(SYSTEM_HOME_PAGE);
+                return;
+            }
+
             clientPages.push(new PageDefinition({
                 name : connection.name,
                 url  : '/client/' + ClientIdentifier.toString({

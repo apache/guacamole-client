@@ -1255,6 +1255,13 @@
 
     },
 
+    "PROTOCOL_WEB_LINK" : {
+        "NAME"        : "Web Link (HTTP/HTTPS)",
+        "URL"         : "URL",
+        "HELP"        : "Anyone with access to this connection can see the full URL. Do not include credentials or secret tokens.",
+        "INVALID_URL" : "Enter an absolute HTTP or HTTPS URL without a username or password."
+    },
+
     "PROTOCOL_VNC" : {
 
         "FIELD_HEADER_AUDIO_SERVERNAME" : "Audio server name:",

@@ -24,6 +24,7 @@ angular.module('manage').controller('manageConnectionController', ['$scope', '$i
         function manageConnectionController($scope, $injector) {
 
     // Required types
+    var Error                 = $injector.get('Error');
     var Connection            = $injector.get('Connection');
     var ConnectionGroup       = $injector.get('ConnectionGroup');
     var HistoryEntryWrapper   = $injector.get('HistoryEntryWrapper');
@@ -279,7 +280,10 @@ angular.module('manage').controller('manageConnectionController', ['$scope', '$i
     .then(function dataRetrieved(values) {
 
         $scope.attributes = values.attributes;
-        $scope.protocols = values.protocols;
+        // Web links are browser destinations and need no guacd plugin.
+        $scope.protocols = angular.extend({}, values.protocols, {
+            'web-link' : { name : 'web-link', connectionForms : [] }
+        });
         $scope.rootGroup = values.rootGroup;
 
         $scope.managementPermissions = ManagementPermissions.fromPermissionSet(
@@ -333,7 +337,24 @@ angular.module('manage').controller('manageConnectionController', ['$scope', '$i
      */
     $scope.saveConnection = function saveConnection() {
 
-        $scope.connection.parameters = $scope.parameters;
+        const connection = $scope.connection;
+        if (connection.protocol === 'web-link') {
+            const url = Protocol.getWebLinkURL(connection.attributes['web-link-url']);
+            if (!url)
+                return $q.reject(new Error({
+                    translatableMessage : { key : 'PROTOCOL_WEB_LINK.INVALID_URL' }
+                }));
+
+            // A link has no remote credentials. Only its public destination
+            // belongs on the connection visible to users with READ access.
+            connection.attributes['web-link-url'] = url;
+            connection.parameters = {};
+        }
+        else {
+            if ('web-link-url' in connection.attributes)
+                connection.attributes['web-link-url'] = null;
+            connection.parameters = $scope.parameters;
+        }
 
         // Save the connection
         return connectionService.saveConnection($scope.selectedDataSource, $scope.connection);
