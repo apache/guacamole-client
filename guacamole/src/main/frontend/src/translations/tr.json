@@ -1139,14 +1139,14 @@
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
 
+        "NAME_THEME_DARK"   : "Koyu",
+        "NAME_THEME_LIGHT"  : "Açık",
+        "NAME_THEME_SYSTEM" : "Sistemi izle",
+
         "SECTION_HEADER_APPEARANCE"           : "Görünüm",
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Varsayılan Giriş Yöntemi",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Varsayılan Fare Öykünme Biçimi",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Parolayı Değiştir",
-
-        "THEME_DARK"   : "Koyu",
-        "THEME_LIGHT"  : "Açık",
-        "THEME_SYSTEM" : "Sistemi izle"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Parolayı Değiştir"
 
     },
 

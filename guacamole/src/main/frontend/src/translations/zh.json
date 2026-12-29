@@ -1093,14 +1093,14 @@
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
 
+        "NAME_THEME_DARK"   : "深色",
+        "NAME_THEME_LIGHT"  : "浅色",
+        "NAME_THEME_SYSTEM" : "跟随系统",
+
         "SECTION_HEADER_APPEARANCE"           : "外观",
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "缺省输入法",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "缺省鼠标模拟方式",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "更改密码",
-
-        "THEME_DARK"   : "深色",
-        "THEME_LIGHT"  : "浅色",
-        "THEME_SYSTEM" : "跟随系统"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "更改密码"
 
     },
 

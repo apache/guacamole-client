@@ -627,13 +627,13 @@
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
 
+        "NAME_THEME_DARK"   : "Donker",
+        "NAME_THEME_LIGHT"  : "Licht",
+        "NAME_THEME_SYSTEM" : "Systeem volgen",
+
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Standaard Invoer Methode",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Standaard Muis Emulatie Modus",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Wijzig Wachtwoord",
-
-        "THEME_DARK"   : "Donker",
-        "THEME_LIGHT"  : "Licht",
-        "THEME_SYSTEM" : "Systeem volgen"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Wijzig Wachtwoord"
 
     },
 

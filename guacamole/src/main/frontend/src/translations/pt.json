@@ -918,13 +918,13 @@
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
 
+        "NAME_THEME_DARK"   : "Escuro",
+        "NAME_THEME_LIGHT"  : "Claro",
+        "NAME_THEME_SYSTEM" : "Seguir o sistema",
+
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Método de Entrada Padrão",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Modo de Emulação de Mouse Padrão",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Alterar Senha",
-
-        "THEME_DARK"   : "Escuro",
-        "THEME_LIGHT"  : "Claro",
-        "THEME_SYSTEM" : "Seguir o sistema"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Alterar Senha"
 
     },
 

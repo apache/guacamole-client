@@ -897,13 +897,13 @@
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
 
+        "NAME_THEME_DARK"   : "어둡게",
+        "NAME_THEME_LIGHT"  : "밝게",
+        "NAME_THEME_SYSTEM" : "시스템 설정 따르기",
+
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "기본 입력 방법",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "기본 마우스 에뮬레이션 방법",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "패스워드 변경",
-
-        "THEME_DARK"   : "어둡게",
-        "THEME_LIGHT"  : "밝게",
-        "THEME_SYSTEM" : "시스템 설정 따르기"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "패스워드 변경"
 
     },
 

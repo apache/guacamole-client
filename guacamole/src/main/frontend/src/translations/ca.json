@@ -925,13 +925,13 @@
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
 
+        "NAME_THEME_DARK"   : "Fosc",
+        "NAME_THEME_LIGHT"  : "Clar",
+        "NAME_THEME_SYSTEM" : "Segueix el sistema",
+
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Mètode d'introducció per defecte",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Mode d'emulació del ratolí predeterminat",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Canvi de contrasenya",
-
-        "THEME_DARK"   : "Fosc",
-        "THEME_LIGHT"  : "Clar",
-        "THEME_SYSTEM" : "Segueix el sistema"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Canvi de contrasenya"
 
     },
 

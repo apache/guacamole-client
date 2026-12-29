@@ -1464,14 +1464,14 @@
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
 
+        "NAME_THEME_DARK"   : "Dark",
+        "NAME_THEME_LIGHT"  : "Light",
+        "NAME_THEME_SYSTEM" : "Follow system",
+
         "SECTION_HEADER_APPEARANCE"           : "Appearance",
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Default Input Method",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Default Mouse Emulation Mode",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Change Password",
-
-        "THEME_DARK"   : "Dark",
-        "THEME_LIGHT"  : "Light",
-        "THEME_SYSTEM" : "Follow system"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Change Password"
 
     },
 

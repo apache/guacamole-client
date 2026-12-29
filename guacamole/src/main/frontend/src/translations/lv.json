@@ -416,14 +416,14 @@
         "INFO_PASSWORD_CHANGED" : "Parole nomainīta.",
         "INFO_PREFERENCE_ATTRIBUTES_CHANGED" : "Lietotāja iestatījumi saglabāti.",
 
+        "NAME_THEME_DARK"   : "Tumšs",
+        "NAME_THEME_LIGHT"  : "Gaišs",
+        "NAME_THEME_SYSTEM" : "Kā sistēmā",
+
         "SECTION_HEADER_APPEARANCE"           : "Izskats",
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Noklusējuma ievades metode",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Noklusējuma peles emulācijas režīms",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Mainīt paroli",
-
-        "THEME_DARK"   : "Tumšs",
-        "THEME_LIGHT"  : "Gaišs",
-        "THEME_SYSTEM" : "Kā sistēmā"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Mainīt paroli"
 
     },
 

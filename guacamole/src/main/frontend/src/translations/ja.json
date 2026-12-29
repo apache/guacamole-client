@@ -747,13 +747,13 @@
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
 
+        "NAME_THEME_DARK"   : "ダーク",
+        "NAME_THEME_LIGHT"  : "ライト",
+        "NAME_THEME_SYSTEM" : "システム設定に従う",
+
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "デフォルトの入力方法",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "デフォルトのマウスエミュレーションモード",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "パスワード変更",
-
-        "THEME_DARK"   : "ダーク",
-        "THEME_LIGHT"  : "ライト",
-        "THEME_SYSTEM" : "システム設定に従う"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "パスワード変更"
 
     },
 

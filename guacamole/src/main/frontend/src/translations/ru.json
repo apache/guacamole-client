@@ -837,13 +837,13 @@
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
 
+        "NAME_THEME_DARK"   : "Тёмная",
+        "NAME_THEME_LIGHT"  : "Светлая",
+        "NAME_THEME_SYSTEM" : "Как в системе",
+
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Метод ввода по умолчанию",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Режим эмуляции мыши по умолчанию",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Изменить пароль",
-
-        "THEME_DARK"   : "Тёмная",
-        "THEME_LIGHT"  : "Светлая",
-        "THEME_SYSTEM" : "Как в системе"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Изменить пароль"
 
     },
 

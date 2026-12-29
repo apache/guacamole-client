@@ -1035,13 +1035,13 @@
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
 
+        "NAME_THEME_DARK"   : "Dunkel",
+        "NAME_THEME_LIGHT"  : "Hell",
+        "NAME_THEME_SYSTEM" : "Systemeinstellung verwenden",
+
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Standard Eingabemethode",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Standard Mausemulationsmodus",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Passwort ändern",
-
-        "THEME_DARK"   : "Dunkel",
-        "THEME_LIGHT"  : "Hell",
-        "THEME_SYSTEM" : "Systemeinstellung verwenden"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Passwort ändern"
 
     },
 

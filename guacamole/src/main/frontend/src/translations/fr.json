@@ -1085,14 +1085,14 @@
         "NAME_INPUT_METHOD_OSK"  : "@:CLIENT.NAME_INPUT_METHOD_OSK",
         "NAME_INPUT_METHOD_TEXT" : "@:CLIENT.NAME_INPUT_METHOD_TEXT",
 
+        "NAME_THEME_DARK"   : "Sombre",
+        "NAME_THEME_LIGHT"  : "Clair",
+        "NAME_THEME_SYSTEM" : "Suivre le système",
+
         "SECTION_HEADER_APPEARANCE"           : "Apparence",
         "SECTION_HEADER_DEFAULT_INPUT_METHOD" : "Méthode de saisie par défaut",
         "SECTION_HEADER_DEFAULT_MOUSE_MODE"   : "Mode d'émulation de la souris par défaut",
-        "SECTION_HEADER_UPDATE_PASSWORD"      : "Modifier Mot de passe",
-
-        "THEME_DARK"   : "Sombre",
-        "THEME_LIGHT"  : "Clair",
-        "THEME_SYSTEM" : "Suivre le système"
+        "SECTION_HEADER_UPDATE_PASSWORD"      : "Modifier Mot de passe"
 
     },
 
