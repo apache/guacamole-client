@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.apache.guacamole.GuacamoleException;
+import org.apache.guacamole.auth.jdbc.base.EntityService;
 import org.apache.guacamole.net.auth.AuthenticatedUser;
 import org.apache.guacamole.net.auth.AuthenticationProvider;
 import org.apache.guacamole.net.auth.Credentials;
@@ -48,13 +49,19 @@ public class ModeledAuthenticatedUser extends RemoteAuthenticatedUser {
     private final AuthenticationProvider modelAuthenticationProvider;
 
     /**
-     * Map of balancing connection group identifier to the preferred child
-     * connection identifier for that group. At most one connection is stored
-     * per group so that a failover within a session (A → B) replaces the
-     * stale preference rather than accumulating both entries. Balancing groups
-     * will preferentially use a connection found here when it is a child of
-     * that group; if no preferred connection exists for the group, or the
-     * preferred connection is unavailable, normal load-balancing applies.
+     * Service for resolving effective group memberships (including recursive
+     * expansion of parent groups in the database group hierarchy) for
+     * arbitrary entities.
+     */
+    private final EntityService entityService;
+
+    /**
+     * The connections which have been committed for use by this user in the
+     * context of a balancing connection group. Balancing connection groups
+     * will preferentially choose connections within this set, unless those
+     * connections are not children of the group in question. If a group DOES
+     * have at least one child connection within this set, no connections that
+     * are not in this set will be used.
      */
     private final Map<String, String> preferredConnectionsByGroup =
             new ConcurrentHashMap<>();
@@ -76,12 +83,19 @@ public class ModeledAuthenticatedUser extends RemoteAuthenticatedUser {
      * @param user
      *     A ModeledUser object which is backed by the data associated with
      *     this user in the database.
+     *
+     * @param entityService
+     *     The service to use to resolve the effective group memberships of
+     *     this user, including recursive expansion of parent groups in the
+     *     database group hierarchy.
      */
     public ModeledAuthenticatedUser(AuthenticatedUser authenticatedUser,
-            AuthenticationProvider modelAuthenticationProvider, ModeledUser user) {
+            AuthenticationProvider modelAuthenticationProvider, ModeledUser user,
+            EntityService entityService) {
         super(authenticatedUser.getAuthenticationProvider(), authenticatedUser.getCredentials(), authenticatedUser.getEffectiveUserGroups());
         this.modelAuthenticationProvider = modelAuthenticationProvider;
         this.user = user;
+        this.entityService = entityService;
     }
 
     /**
@@ -98,12 +112,18 @@ public class ModeledAuthenticatedUser extends RemoteAuthenticatedUser {
      *
      * @param credentials
      *     The credentials given by the user when they authenticated.
+     *
+     * @param entityService
+     *     The service to use to resolve the effective group memberships of
+     *     this user, including recursive expansion of parent groups in the
+     *     database group hierarchy.
      */
     public ModeledAuthenticatedUser(AuthenticationProvider authenticationProvider,
-            ModeledUser user, Credentials credentials) {
+            ModeledUser user, Credentials credentials, EntityService entityService) {
         super(authenticationProvider, credentials, user.getEffectiveUserGroups());
         this.modelAuthenticationProvider = authenticationProvider;
         this.user = user;
+        this.entityService = entityService;
     }
 
     /**
@@ -130,6 +150,18 @@ public class ModeledAuthenticatedUser extends RemoteAuthenticatedUser {
      */
     public AuthenticationProvider getModelAuthenticationProvider() {
         return modelAuthenticationProvider;
+    }
+
+    /**
+     * Returns the EntityService instance this user was constructed with, which
+     * is used to resolve effective group memberships (including recursive
+     * expansion of parent groups in the database group hierarchy).
+     *
+     * @return
+     *     The EntityService instance this user was constructed with.
+     */
+    public EntityService getEntityService() {
+        return entityService;
     }
 
     /**
@@ -186,11 +218,22 @@ public class ModeledAuthenticatedUser extends RemoteAuthenticatedUser {
     public void setIdentifier(String identifier) {
         user.setIdentifier(identifier);
     }
-    
+
+
+    /**
+     * Returns the identifiers of all effective groups for this user, including
+     * any parent groups reachable through the database group hierarchy from
+     * externally-asserted memberships (e.g. SAML/SSO group claims), as well as
+     * the user's own direct DB memberships (via entity_id). Skeleton users with
+     * a null entity_id are also handled correctly.
+     *
+     * @return
+     *     The set of effective groups for this user, whether inherited or
+     *     direct.
+     */
     @Override
     public Set<String> getEffectiveUserGroups() {
-        return Sets.union(user.getEffectiveUserGroups(),
-                super.getEffectiveUserGroups());
+        return entityService.retrieveEffectiveGroups(user, super.getEffectiveUserGroups());
     }
 
     /**
