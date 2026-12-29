@@ -44,6 +44,10 @@
 }
 
 #other-connections .client-panel-handle {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
 
     position: absolute;
     left: 0;
@@ -200,4 +204,50 @@
 
 #other-connections .client-panel-connection:hover {
     opacity: 1;
+}
+
+/* Home action added to the connection switcher panel. */
+#other-connections .client-panel-home-item {
+    width: 96px;
+    height: 88px;
+}
+
+#other-connections .client-panel-home-item .client-panel-home-link {
+    display: block;
+    position: relative;
+    width: 96px;
+    height: 88px;
+    background: #333;
+    color: #fff;
+    text-decoration: none;
+}
+
+#other-connections .client-panel-home-item img {
+    position: absolute;
+    top: 24px;
+    left: 32px;
+    z-index: 2;
+    width: 32px;
+    height: 32px;
+}
+
+#other-connections .client-panel-home-item .client-panel-current-name {
+    position: absolute;
+    top: 2px;
+    left: 3px;
+    right: 3px;
+    z-index: 2;
+
+    overflow: hidden;
+    text-align: center;
+    color: #fff;
+    font-size: 0.65em;
+    font-weight: bold;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+#other-connections .client-panel-home-item .name {
+    text-align: center;
 }

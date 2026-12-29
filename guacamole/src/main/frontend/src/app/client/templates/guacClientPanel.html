@@ -2,10 +2,24 @@
      ng-class="{ 'has-clients': hasClientGroups(), 'hidden' : panelHidden() }">
 
     <!-- Toggle panel visibility -->
-    <div class="client-panel-handle" ng-click="togglePanel()"></div>
+    <button type="button" class="client-panel-handle" ng-click="togglePanel()"
+            aria-controls="client-panel-connection-list"
+            ng-attr-aria-expanded="{{ !panelHidden() }}"
+            ng-attr-aria-label="{{ 'APP.ACTION_MANAGE_SESSIONS' | translate }}"></button>
 
     <!-- List of connection thumbnails -->
-    <ul class="client-panel-connection-list">
+    <ul id="client-panel-connection-list" class="client-panel-connection-list">
+
+        <!-- The current connection group occupies the Home tile. -->
+        <li ng-repeat="clientGroup in clientGroups" ng-if="clientGroup.attached"
+            class="client-panel-connection client-panel-home-item">
+            <a class="client-panel-home-link" href="#/" ng-click="destinationSelected()">
+                <div class="client-panel-current-name">{{ getTitle(clientGroup) }}</div>
+                <img src="images/action-icons/guac-home.svg" alt=""/>
+                <div class="name" translate="APP.ACTION_NAVIGATE_HOME"></div>
+            </a>
+        </li>
+
         <li ng-repeat="clientGroup in clientGroups | orderBy: '-lastUsed'"
             ng-if="!clientGroup.attached"
             ng-class="{ 'needs-attention' : hasStatusUpdate(clientGroup) }"
@@ -19,7 +33,7 @@
             </button>
 
             <!-- Thumbnail -->
-            <a href="#/client/{{ getIdentifier(clientGroup) }}">
+            <a ng-click="destinationSelected()" href="#/client/{{ getIdentifier(clientGroup) }}">
                 <guac-tiled-thumbnails client-group="clientGroup"></guac-tiled-thumbnails>
                 <div class="name">{{ getTitle(clientGroup) }}</div>
             </a>
