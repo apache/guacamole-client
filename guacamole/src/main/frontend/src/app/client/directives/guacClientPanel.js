@@ -37,11 +37,11 @@ angular.module('client').directive('guacClientPanel', ['$injector', function gua
      * is currently hidden. This flag is maintained in session-local storage to
      * allow the state of the panel to persist despite navigation within the
      * same tab. When hidden, the panel will be collapsed against the right
-     * side of the container. By default, the panel is visible.
+     * side of the container. By default, the panel is collapsed.
      *
      * @type Function
      */
-    var panelHidden = sessionStorageFactory.create(false);
+    var panelHidden = sessionStorageFactory.create(true);
 
     return {
         // Element only
@@ -84,10 +84,21 @@ angular.module('client').directive('guacClientPanel', ['$injector', function gua
              *     panel, false otherwise.
              */
             $scope.hasClientGroups = function hasClientGroups() {
-                return $scope.clientGroups && $scope.clientGroups.some(function(group) {
-                    // Check if there is any group that is not attached
-                    return !group.attached;
-                });
+                return !!$scope.clientGroups && $scope.clientGroups.length > 0;
+            };
+
+            // Hover opens the panel only for mouse users. Touch and keyboard
+            // users can explicitly expand the panel with its handle.
+            const coarse = window.matchMedia('(pointer: coarse)');
+            $element.on('pointerenter pointerleave', function pointerChanged(event) {
+                if (event.pointerType === 'mouse' && !coarse.matches)
+                    $scope.$evalAsync(() => panelHidden(event.type === 'pointerleave'));
+            });
+
+            // Collapse the panel once a touch user has selected a destination.
+            $scope.destinationSelected = function destinationSelected() {
+                if (coarse.matches)
+                    panelHidden(true);
             };
 
             /**
