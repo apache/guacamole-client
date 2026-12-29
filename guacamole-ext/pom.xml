@@ -101,6 +101,12 @@
             <artifactId>guava</artifactId>
         </dependency>
 
+        <!-- JSR-305 annotations (@Nonnull, etc.) -->
+        <dependency>
+            <groupId>com.google.code.findbugs</groupId>
+            <artifactId>jsr305</artifactId>
+        </dependency>
+
         <!-- Jackson for JSON support -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
