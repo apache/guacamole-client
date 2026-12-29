@@ -56,6 +56,7 @@ angular.module('client').directive('guacClient', [function guacClient() {
         // Required services
         const $rootScope = $injector.get('$rootScope');
         const $window = $injector.get('$window');
+        const clipboardService = $injector.get('clipboardService');
             
         /**
          * Whether the local, hardware mouse cursor is in use.
@@ -624,20 +625,78 @@ angular.module('client').directive('guacClient', [function guacClient() {
             ManagedClient.setClipboard($scope.client, data);
         });
 
+        /**
+         * The keysyms of all keys whose keydown event was consumed locally to
+         * paste the clipboard as keystrokes, and for which the matching keyup
+         * event must therefore not be sent to the remote desktop.
+         *
+         * @type {Object.<number, boolean>}
+         */
+        const consumedKeys = {};
+
+        /**
+         * Returns whether the given keydown event is a paste shortcut
+         * (Ctrl+V, or Cmd+V on macOS) which should be converted to key events
+         * due to the "paste as keystrokes" option being enabled.
+         *
+         * @param {number} keysym
+         *     The keysym of the key that was pressed.
+         *
+         * @param {Guacamole.Keyboard} keyboard
+         *     The keyboard which received the key press.
+         *
+         * @returns {boolean}
+         *     true if the key press should paste the clipboard as keystrokes,
+         *     false otherwise.
+         */
+        const isPasteAsKeystrokes = function isPasteAsKeystrokes(keysym, keyboard) {
+            return !!$scope.client.clientProperties.pasteAsKeystrokes
+                && (keysym === 0x76 || keysym === 0x56) // "v" or "V"
+                && (keyboard.modifiers.ctrl || keyboard.modifiers.meta)
+                && !keyboard.modifiers.alt;
+        };
+
         // Translate local keydown events to remote keydown events if keyboard is enabled
         $scope.$on('guacKeydown', function keydownListener(event, keysym, keyboard) {
             if ($scope.client.clientProperties.focused) {
+
+                // Type the local clipboard instead of sending Ctrl+V, if
+                // requested
+                if (isPasteAsKeystrokes(keysym, keyboard)) {
+
+                    consumedKeys[keysym] = true;
+                    event.preventDefault();
+
+                    clipboardService.getClipboard().then(function typeClipboard(data) {
+                        if (typeof data.data === 'string')
+                            ManagedClient.typeText($scope.client, data.data, keyboard);
+                    }, angular.noop);
+
+                    return;
+
+                }
+
                 client.sendKeyEvent(1, keysym);
                 event.preventDefault();
+
             }
         });
-        
+
         // Translate local keyup events to remote keyup events if keyboard is enabled
         $scope.$on('guacKeyup', function keyupListener(event, keysym, keyboard) {
             if ($scope.client.clientProperties.focused) {
+
+                // The matching keydown was never sent, so neither is this
+                if (consumedKeys[keysym]) {
+                    delete consumedKeys[keysym];
+                    event.preventDefault();
+                    return;
+                }
+
                 client.sendKeyEvent(0, keysym);
                 event.preventDefault();
-            }   
+
+            }
         });
 
         // Universally handle all synthetic keydown events

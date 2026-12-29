@@ -88,6 +88,17 @@ angular.module('client').factory('ClientProperties', ['$injector', function defi
          */
         this.scrollLeft = template.scrollLeft || 0;
 
+        /**
+         * Whether pasting (Ctrl+V) should type the contents of the local
+         * clipboard into the remote session as individual key events, rather
+         * than relying on the remote clipboard. This is useful for remote
+         * screens that do not accept pasted text, such as the Windows sign-in
+         * and password change screens.
+         *
+         * @type Boolean
+         */
+        this.pasteAsKeystrokes = template.pasteAsKeystrokes || false;
+
     };
 
     return ClientProperties;

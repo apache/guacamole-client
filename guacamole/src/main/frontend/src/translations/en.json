@@ -133,6 +133,7 @@
         "HELP_MOUSE_MODE_ABSOLUTE" : "Tap to click. The click occurs at the location of the touch.",
         "HELP_MOUSE_MODE_RELATIVE" : "Drag to move the mouse pointer and tap to click. The click occurs at the location of the pointer.",
         "HELP_SERIAL"              : "Send out-of-band signals to the connected serial device: a break (e.g. to interrupt boot or enter password recovery on network device consoles), or a change in the state of the DTR and RTS control lines.",
+        "HELP_PASTE_AS_KEYSTROKES" : "Ctrl+V types the local clipboard as keystrokes instead of pasting. Useful where pasting is rejected, such as password screens.",
         "HELP_SHARE_LINK"          : "The current connection is being shared, and can be accessed by anyone with the following {LINKS, plural, one{link} other{links}}:",
 
         "INFO_ANONYMOUS_USER_COUNT" : "Anonymous{COUNT, plural, one{} other{ (#)}}",
@@ -149,6 +150,7 @@
         "NAME_KEY_TAB"             : "Tab",
         "NAME_MOUSE_MODE_ABSOLUTE" : "Touchscreen",
         "NAME_MOUSE_MODE_RELATIVE" : "Touchpad",
+        "NAME_PASTE_AS_KEYSTROKES" : "Paste as keystrokes",
 
         "SECTION_HEADER_CLIENT_MESSAGES" : "Messages",
         "SECTION_HEADER_CLIPBOARD"       : "Clipboard",
