@@ -80,6 +80,22 @@ html.dark-mode textarea::placeholder {
     color: #aab3bf;
 }
 
+/* Only adjust monochrome list icons, leaving session thumbnails intact. */
+html.dark-mode .list-item .icon.type,
+html.dark-mode .list-item .icon.expand {
+    filter: brightness(0) invert(90%);
+}
+
+html.dark-mode .user-menu .menu-dropdown .menu-title {
+    background-image: url('images/user-icons/guac-user-white.svg');
+}
+
+html.dark-mode .recent-connections .placeholder {
+    color: #acb6c5;
+    text-shadow: none;
+    opacity: 1;
+}
+
 html.dark-mode .list-item .name,
 html.dark-mode .settings.connections .connection-list a,
 html.dark-mode .menu-dropdown .menu-contents li a,
