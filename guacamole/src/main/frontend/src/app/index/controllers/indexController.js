@@ -296,6 +296,22 @@ angular.module('index').controller('indexController', ['$scope', '$injector',
         keyboard.reset();
     });
 
+    // Allow the focused client to handle paste events targeting the input
+    // sink, as occurs when a paste shortcut is pressed during a connection
+    $document[0].addEventListener('paste', function pasteReceived(e) {
+
+        const target = e.target;
+        if (target !== sink.getElement()
+                && target !== $document[0].body
+                && target !== $document[0].documentElement)
+            return;
+
+        const guacPasteEvent = $scope.$broadcast('guacPaste', e);
+        if (guacPasteEvent.defaultPrevented)
+            e.preventDefault();
+
+    }, true);
+
     // Attempt to read the clipboard if it may have changed
     $window.addEventListener('load',  clipboardService.resyncClipboard, true);
     $window.addEventListener('copy',  clipboardService.resyncClipboard);

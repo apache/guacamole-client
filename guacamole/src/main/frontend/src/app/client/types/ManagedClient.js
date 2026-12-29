@@ -302,6 +302,47 @@ angular.module('client').factory('ManagedClient', ['$rootScope', '$injector',
          */
         this.deferredPipeStreamHandlers = template.deferredPipeStreamHandlers || {};
 
+        /**
+         * The Blob most recently sent as clipboard data over this connection,
+         * or null if the most recent clipboard data sent was text, if no
+         * clipboard data has been sent, or if clipboard data other than this
+         * same image has since been received from this connection.
+         * Clipboard data having the same contents as this Blob is not sent
+         * again.
+         *
+         * @type Blob
+         */
+        this.lastClipboardBlob = null;
+
+        /**
+         * A Promise which resolves once the clipboard data most recently
+         * passed to ManagedClient.setClipboard() has been fully sent (or
+         * skipped, or has failed to send), or null if no clipboard data has
+         * yet been passed to ManagedClient.setClipboard().
+         *
+         * @type Promise
+         */
+        this.lastClipboardSend = null;
+
+        /**
+         * The time that the clipboard send represented by lastClipboardSend
+         * began, in milliseconds since the epoch, or 0 if no clipboard data
+         * has yet been passed to ManagedClient.setClipboard().
+         *
+         * @type Number
+         */
+        this.lastClipboardSendStarted = 0;
+
+        /**
+         * Whether the clipboard send represented by lastClipboardSend has
+         * completed (or been skipped, or failed). This is updated at the same
+         * time that lastClipboardSend resolves, such that completion can be
+         * determined synchronously.
+         *
+         * @type Boolean
+         */
+        this.lastClipboardSendSettled = true;
+
     };
 
     /**
@@ -669,6 +710,10 @@ angular.module('client').factory('ManagedClient', ['$rootScope', '$injector',
             // If the received data is text, read it as a simple string
             if (/^text\//.exec(mimetype)) {
 
+                // The remote clipboard no longer contains any image previously
+                // sent, so that image must be sent again if requested
+                managedClient.lastClipboardBlob = null;
+
                 reader = new Guacamole.StringReader(stream);
 
                 // Assemble received data into a single string
@@ -690,13 +735,32 @@ angular.module('client').factory('ManagedClient', ['$rootScope', '$injector',
 
             // Otherwise read the clipboard data as a Blob
             else {
+                const previous = managedClient.lastClipboardBlob;
                 reader = new Guacamole.BlobReader(stream, mimetype);
                 reader.onend = function blobComplete() {
+
+                    const blob = reader.getBlob();
+
+                    // The remote clipboard no longer contains any image
+                    // previously sent, unless the received image is that same
+                    // image (such as when the remote desktop takes ownership
+                    // of an image just sent), in which case it need not be
+                    // sent again. Images sent since this stream began are
+                    // still present within the remote clipboard.
+                    if (previous) {
+                        clipboardService.blobsEqual(previous, blob)['catch'](() => false)
+                        .then(function receivedBlobCompared(same) {
+                            if (!same && managedClient.lastClipboardBlob === previous)
+                                managedClient.lastClipboardBlob = null;
+                        });
+                    }
+
                     clipboardService.setClipboard(new ClipboardData({
                         source : managedClient.id,
                         type : mimetype,
-                        data : reader.getBlob()
+                        data : blob
                     }))['catch'](angular.noop);
+
                 };
             }
 
@@ -857,46 +921,111 @@ angular.module('client').factory('ManagedClient', ['$rootScope', '$injector',
     /**
      * Sends the given clipboard data over the given Guacamole client, setting
      * the contents of the remote clipboard to the data provided. If the given
-     * clipboard data was originally received from that client, the data is
-     * ignored and this function has no effect.
+     * clipboard data was originally received from that client, or is an image
+     * having the same contents as the image most recently sent over that
+     * client, the data is ignored. Clipboard data is always sent in the order
+     * this function is invoked, with each send beginning only once any
+     * previous send has completed.
      *
      * @param {ManagedClient} managedClient
      *     The ManagedClient over which the given clipboard data is to be sent.
      *
      * @param {ClipboardData} data
      *     The clipboard data to send.
+     *
+     * @returns {Promise}
+     *     A Promise which resolves once the clipboard data has been fully
+     *     sent, has been skipped, or has failed to send. The returned Promise
+     *     is never rejected.
      */
     ManagedClient.setClipboard = function setClipboard(managedClient, data) {
 
         // Ignore clipboard data that was received from this connection
         if (data.source === managedClient.id)
-            return;
+            return Promise.resolve();
 
-        var writer;
+        // Ignore a Blob that has already been sent over this connection,
+        // unless other clipboard data is still waiting to be sent
+        if (managedClient.lastClipboardSendSettled && typeof data.data !== 'string'
+                && data.data === managedClient.lastClipboardBlob)
+            return Promise.resolve();
 
-        // Create stream with proper mimetype
-        var stream = managedClient.client.createClipboardStream(data.type);
+        /**
+         * Sends the clipboard data over the connection, unless the data is
+         * an image having the same contents as the image most recently sent.
+         *
+         * @returns {Promise}
+         *     A Promise which resolves once the clipboard data has been fully
+         *     sent or skipped, and is rejected if the data cannot be read.
+         *     If the data is text, it is sent immediately and undefined is
+         *     returned instead.
+         */
+        const sendClipboard = function sendClipboard() {
 
-        // Send data as a string if it is stored as a string
-        if (typeof data.data === 'string') {
-            writer = new Guacamole.StringWriter(stream);
-            writer.sendText(data.data);
-            writer.sendEnd();
-        }
-
-        // Otherwise, assume the data is a File/Blob
-        else {
-
-            // Write File/Blob asynchronously
-            writer = new Guacamole.BlobWriter(stream);
-            writer.oncomplete = function clipboardSent() {
+            // Send data as a string if it is stored as a string
+            if (typeof data.data === 'string') {
+                managedClient.lastClipboardBlob = null;
+                const writer = new Guacamole.StringWriter(managedClient.client.createClipboardStream(data.type));
+                writer.sendText(data.data);
                 writer.sendEnd();
-            };
+                return;
+            }
 
-            // Begin sending data
-            writer.sendBlob(data.data);
+            // Otherwise, assume the data is a File/Blob, reading its contents
+            // in full before sending (unless that Blob was just sent)
+            const blob = data.data;
+            if (blob === managedClient.lastClipboardBlob)
+                return;
 
-        }
+            // Determine whether the contents of the Blob match those of the
+            // image most recently sent, such as when the same image is read
+            // again from the local clipboard as a different Blob
+            const previous = managedClient.lastClipboardBlob;
+            const compared = previous
+                ? clipboardService.blobsEqual(previous, blob)['catch'](() => false)
+                : Promise.resolve(false);
+
+            return compared.then(function blobCompared(same) {
+
+                // Skip images already present within the remote clipboard
+                if (same && managedClient.lastClipboardBlob === previous)
+                    return;
+
+                return blob.arrayBuffer().then(function blobRead(buffer) {
+
+                    managedClient.lastClipboardBlob = blob;
+
+                    // Send all data without awaiting acknowledgement of each
+                    // blob (as Guacamole.BlobWriter would), as the clipboard
+                    // handlers of guacd do not acknowledge clipboard streams
+                    const writer = new Guacamole.ArrayBufferWriter(managedClient.client.createClipboardStream(data.type));
+                    writer.sendData(buffer);
+                    writer.sendEnd();
+
+                });
+
+            });
+
+        };
+
+        // Wait for any previous send to complete before sending, such that
+        // clipboard data is sent in order and identical images can be
+        // recognized
+        const pending = managedClient.lastClipboardSendSettled ? null : managedClient.lastClipboardSend;
+
+        // Track the progress of this send, such that others may wait for the
+        // clipboard data to be fully sent
+        const send = managedClient.lastClipboardSend = new Promise(function beginSend(resolve) {
+            resolve(pending ? pending.then(sendClipboard) : sendClipboard());
+        })['catch'](angular.noop).then(function sendSettled() {
+            if (managedClient.lastClipboardSend === send)
+                managedClient.lastClipboardSendSettled = true;
+        });
+
+        managedClient.lastClipboardSendStarted = Date.now();
+        managedClient.lastClipboardSendSettled = false;
+
+        return send;
 
     };
 

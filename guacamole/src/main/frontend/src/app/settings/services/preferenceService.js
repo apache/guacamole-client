@@ -148,6 +148,15 @@ angular.module('settings').provider('preferenceService', ['$injector',
          * @type {!number}
          */
         numberOfRecentConnections: 6,
+
+        /**
+         * Whether image data should be sent to the remote clipboard instead
+         * of text when the local clipboard contains both. By default, any
+         * non-empty text takes precedence over images.
+         *
+         * @type {!boolean}
+         */
+        preferImageClipboard : false,
         
         /**
          * Whether or not to show the "Recent Connections" section.

@@ -4,6 +4,15 @@
             'clipboard-contents-hidden' : !contentsShown
         }"
         ng-disabled="!contentsShown"></textarea>
+    <div class="clipboard-image" ng-if="image && contentsShown">
+        <img class="clipboard-image-preview" ng-src="{{image.url}}" ng-hide="image.broken"
+            tabindex="-1" draggable="false" alt="">
+        <p class="clipboard-image-info"
+            translate="CLIENT.INFO_CLIPBOARD_IMAGE"
+            translate-values="{ TYPE : image.type, SIZE : image.size }"></p>
+    </div>
+    <button type="button" class="clipboard-clear" ng-click="clearClipboard()"
+        ng-disabled="!contentsShown">{{ 'CLIENT.ACTION_CLEAR_CLIPBOARD' | translate }}</button>
     <div class="clipboard-contents-hidden-hint"
         ng-click="showContents()"
         ng-show="!contentsShown">
