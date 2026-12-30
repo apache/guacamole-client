@@ -59,6 +59,8 @@
         "ACTION_SHOW_CLIPBOARD"            : "クリックをしてコピー/カットされたテキストが表示されます。",
         "ACTION_TOGGLE_KEYBOARD"           : "キーボード",
         "ACTION_UPLOAD_FILES"              : "ファイルアップロード",
+        "ACTION_ZOOM_IN"                   : "拡大",
+        "ACTION_ZOOM_OUT"                  : "縮小",
 
         "DIALOG_HEADER_CONNECTING"       : "接続",
         "DIALOG_HEADER_CONNECTION_ERROR" : "接続エラー",

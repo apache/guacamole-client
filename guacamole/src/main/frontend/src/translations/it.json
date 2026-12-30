@@ -76,6 +76,8 @@
         "ACTION_SHOW_CLIPBOARD"            : "Fare clic per visualizzare il contenuto degli appunti.",
         "ACTION_TOGGLE_KEYBOARD"           : "Tastiera",
         "ACTION_UPLOAD_FILES"              : "Carica un file",
+        "ACTION_ZOOM_IN"                   : "Ingrandisci",
+        "ACTION_ZOOM_OUT"                  : "Riduci",
 
         "DIALOG_HEADER_CONNECTING"       : "Connessione in corso",
         "DIALOG_HEADER_CONNECTION_ERROR" : "Errore di Connessione",

@@ -79,6 +79,8 @@
         "ACTION_SHOW_CLIPBOARD"            : "点击查看剪贴板内容。",
         "ACTION_TOGGLE_KEYBOARD"           : "键盘",
         "ACTION_UPLOAD_FILES"              : "上传文件",
+        "ACTION_ZOOM_IN"                   : "放大",
+        "ACTION_ZOOM_OUT"                  : "缩小",
 
         "DIALOG_HEADER_CONNECTING"       : "正在连接",
         "DIALOG_HEADER_CONNECTION_ERROR" : "连接出错",

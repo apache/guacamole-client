@@ -9,6 +9,12 @@
                         ng-attr-aria-expanded="{{ !!menu.shown }}" translate="CLIENT.ACTION_OPEN_MENU"></button>
                 <button type="button" guac-mobile-keyboard
                         ng-attr-aria-pressed="{{ showTextInput }}" translate="CLIENT.ACTION_TOGGLE_KEYBOARD"></button>
+                <button type="button" class="mobile-zoom" ng-attr-aria-label="{{ 'CLIENT.ACTION_ZOOM_OUT' | translate }}"
+                        ng-mousedown="$event.preventDefault()" ng-click="adjustMobileZoom(-1)"
+                        ng-disabled="mobileZoomTarget(-1) === null">−</button>
+                <button type="button" class="mobile-zoom" ng-attr-aria-label="{{ 'CLIENT.ACTION_ZOOM_IN' | translate }}"
+                        ng-mousedown="$event.preventDefault()" ng-click="adjustMobileZoom(1)"
+                        ng-disabled="mobileZoomTarget(1) === null">+</button>
                 <button type="button" ng-if="(focusedClient.protocol === 'vnc' || focusedClient.protocol === 'rdp')"
                         ng-click="setAbsoluteMouse(!isAbsoluteMouse())">
                     {{ (isAbsoluteMouse() ? 'CLIENT.NAME_MOUSE_MODE_ABSOLUTE' : 'CLIENT.NAME_MOUSE_MODE_RELATIVE') | translate }}

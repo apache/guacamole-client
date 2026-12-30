@@ -63,6 +63,8 @@
         "ACTION_SHOW_CLIPBOARD"            : "Klikšķiniet, lai apskatītu starpliktuvē esošo informāciju.",
         "ACTION_TOGGLE_KEYBOARD"           : "Tastatūra",
         "ACTION_UPLOAD_FILES"              : "Augšupielādēt failus",
+        "ACTION_ZOOM_IN"                   : "Tuvināt",
+        "ACTION_ZOOM_OUT"                  : "Tālināt",
 
         "DIALOG_HEADER_CONNECTING"       : "Notiek pieslēgšanās",
         "DIALOG_HEADER_CONNECTION_ERROR" : "Savienojuma kļūda",

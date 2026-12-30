@@ -75,6 +75,8 @@
         "ACTION_SHOW_CLIPBOARD"            : "Klicken um Zwischenablage anzuzeigen.",
         "ACTION_TOGGLE_KEYBOARD"           : "Tastatur",
         "ACTION_UPLOAD_FILES"              : "Dateien hochladen",
+        "ACTION_ZOOM_IN"                   : "Vergrößern",
+        "ACTION_ZOOM_OUT"                  : "Verkleinern",
 
         "DIALOG_HEADER_CONNECTING"       : "Verbinden",
         "DIALOG_HEADER_CONNECTION_ERROR" : "Verbindungsfehler",

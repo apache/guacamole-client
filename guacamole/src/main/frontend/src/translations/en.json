@@ -80,6 +80,8 @@
         "ACTION_SHOW_CLIPBOARD"            : "Click to view clipboard contents.",
         "ACTION_TOGGLE_KEYBOARD"           : "Keyboard",
         "ACTION_UPLOAD_FILES"              : "Upload Files",
+        "ACTION_ZOOM_IN"                   : "Zoom in",
+        "ACTION_ZOOM_OUT"                  : "Zoom out",
 
         "DIALOG_HEADER_CONNECTING"       : "Connecting",
         "DIALOG_HEADER_CONNECTION_ERROR" : "Connection Error",

@@ -55,6 +55,8 @@
         "ACTION_SAVE_FILE"                 : "@:APP.ACTION_SAVE",
         "ACTION_TOGGLE_KEYBOARD"           : "Toetsenbord",
         "ACTION_UPLOAD_FILES"              : "Upload Bestanden",
+        "ACTION_ZOOM_IN"                   : "Inzoomen",
+        "ACTION_ZOOM_OUT"                  : "Uitzoomen",
 
         "DIALOG_HEADER_CONNECTING"       : "Aan Het Verbinden",
         "DIALOG_HEADER_CONNECTION_ERROR" : "Verbindingsfout",

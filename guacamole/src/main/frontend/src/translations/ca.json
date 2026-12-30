@@ -63,6 +63,8 @@
         "ACTION_SHOW_CLIPBOARD"            : "Feu clic per veure les dades del porta-retalls.",
         "ACTION_TOGGLE_KEYBOARD"           : "Teclat",
         "ACTION_UPLOAD_FILES"              : "Carregueu fitxers",
+        "ACTION_ZOOM_IN"                   : "Amplia",
+        "ACTION_ZOOM_OUT"                  : "Redueix",
 
         "DIALOG_HEADER_CONNECTING"       : "Connectant",
         "DIALOG_HEADER_CONNECTION_ERROR" : "Error de connexió",

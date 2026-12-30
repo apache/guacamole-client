@@ -77,6 +77,8 @@
         "ACTION_SHOW_CLIPBOARD"            : "Cliquez pour afficher le contenu du presse-papiers.",
         "ACTION_TOGGLE_KEYBOARD"           : "Clavier",
         "ACTION_UPLOAD_FILES"              : "Envoyer Fichiers",
+        "ACTION_ZOOM_IN"                   : "Agrandir",
+        "ACTION_ZOOM_OUT"                  : "Réduire",
 
         "DIALOG_HEADER_CONNECTING"       : "Connexion",
         "DIALOG_HEADER_CONNECTION_ERROR" : "Erreur de connexion",

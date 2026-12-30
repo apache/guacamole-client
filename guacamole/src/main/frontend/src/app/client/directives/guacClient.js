@@ -132,10 +132,24 @@ angular.module('client').directive('guacClient', [function guacClient() {
          */
         const touch = new Guacamole.Touch(displayContainer);
 
+        const isTerminal = () => ['ssh', 'telnet'].includes($scope.client.protocol);
+
+        // The displayed frame can lag behind one or more resize requests.
+        let requestedTerminalSize = null;
+
+        const isMobileSsh = () => $rootScope.mobileInput && $scope.client.protocol === 'ssh';
+
         // Mobile RDP uses the same local pointer modes as VNC, even if
         // the server advertises native touch support.
         const useRemoteTouch = () => $scope.client.multiTouchSupport &&
             !($rootScope.mobileInput && $scope.client.protocol === 'rdp');
+
+        // Scale and request the same number of terminal pixels on each axis.
+        const getTerminalDensity = () => {
+            const density = $window.devicePixelRatio || 1;
+            const zoom = isMobileSsh() ? $scope.client.clientProperties.sshZoomLevel || 0 : 0;
+            return density * Math.pow(1.2, -zoom);
+        };
 
         /**
          * Whether clipboard synchronization is currently in progress.
@@ -152,14 +166,16 @@ angular.module('client').directive('guacClient', [function guacClient() {
 
             if (!display) return;
 
-            // Calculate scale to fit screen
-            $scope.client.clientProperties.minScale = Math.min(
+            // Keep SSH glyphs at the selected size while the server catches up
+            // with viewport changes. The resize request uses the same density.
+            $scope.client.clientProperties.minScale = isMobileSsh() ? 1 / getTerminalDensity() : Math.min(
                 main.offsetWidth  / Math.max(display.getWidth(),  1),
                 main.offsetHeight / Math.max(display.getHeight(), 1)
             );
 
             // Calculate appropriate maximum zoom level
-            $scope.client.clientProperties.maxScale = Math.max($scope.client.clientProperties.minScale, 3);
+            const maxScale = $rootScope.mobileInput ? 6 : 3;
+            $scope.client.clientProperties.maxScale = Math.max($scope.client.clientProperties.minScale, maxScale);
 
             // Clamp zoom level, maintain auto-fit
             if (display.getScale() < $scope.client.clientProperties.minScale || $scope.client.clientProperties.autoFit)
@@ -393,6 +409,7 @@ angular.module('client').directive('guacClient', [function guacClient() {
 
             // Get Guacamole client instance
             client = managedClient.client;
+            requestedTerminalSize = null;
 
             // Attach possibly new display
             display = client.getDisplay();
@@ -429,7 +446,7 @@ angular.module('client').directive('guacClient', [function guacClient() {
         });
 
         // Update scale when display is resized
-        $scope.$watch('client.managedDisplay.size', function setDisplaySize() {
+        $scope.$watchGroup(['client.managedDisplay.size', 'client.protocol', '$root.mobileInput'], function setDisplaySize() {
             $scope.$evalAsync(updateDisplayScale);
         });
 
@@ -514,18 +531,48 @@ angular.module('client').directive('guacClient', [function guacClient() {
                 // Connect, if not already connected
                 ManagedClient.connect($scope.client, main.offsetWidth, main.offsetHeight);
 
-                const pixelDensity = $window.devicePixelRatio || 1;
-                const width  = main.offsetWidth  * pixelDensity;
-                const height = main.offsetHeight * pixelDensity;
+                // The protocol and the connection state arrive independently.
+                // Wait for both before choosing the display density.
+                if ($scope.client.protocol && $scope.client.clientState.connectionState === 'CONNECTED') {
+                    const density = getTerminalDensity();
+                    const width = Math.max(1, Math.floor(main.offsetWidth * density));
+                    const height = Math.max(1, Math.floor(main.offsetHeight * density));
 
-                if (display.getWidth() !== width || display.getHeight() !== height)
-                    client.sendSize(width, height);
+                    if (isTerminal()) {
+                        // A rapid A -> B -> A layout change must send the final
+                        // size even if the server is still displaying frame A.
+                        if (!requestedTerminalSize || requestedTerminalSize.width !== width
+                                || requestedTerminalSize.height !== height) {
+                            client.sendSize(width, height);
+                            requestedTerminalSize = { width, height };
+                        }
+                    }
+                    else if (display.getWidth() !== width || display.getHeight() !== height)
+                        client.sendSize(width, height);
+                }
 
             }
 
             $scope.$evalAsync(updateDisplayScale);
 
         };
+
+        // A reattached terminal can have been resized by another device.
+        $scope.$watchGroup(['client.clientState.connectionState', 'client.protocol',
+                '$root.mobileInput', 'client.clientProperties.sshZoomLevel'],
+                function displaySizingChanged(values, previous) {
+            if (values[0] !== 'CONNECTED') {
+                requestedTerminalSize = null;
+                return;
+            }
+
+            if (isTerminal() && values[2] !== previous[2]) {
+                const properties = $scope.client.clientProperties;
+                properties.autoFit = true;
+                properties.scrollLeft = properties.scrollTop = 0;
+            }
+            $scope.mainElementResized();
+        });
 
         // Scroll client display if absolute mouse is in use (the same drag
         // gesture is needed for moving the mouse pointer with relative mouse)

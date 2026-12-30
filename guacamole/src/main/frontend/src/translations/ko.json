@@ -64,6 +64,8 @@
         "ACTION_SHARE"                     : "@:APP.ACTION_SHARE",
         "ACTION_TOGGLE_KEYBOARD"           : "키보드",
         "ACTION_UPLOAD_FILES"              : "파일 업로드",
+        "ACTION_ZOOM_IN"                   : "확대",
+        "ACTION_ZOOM_OUT"                  : "축소",
 
         "DIALOG_HEADER_CONNECTING"       : "연결 중",
         "DIALOG_HEADER_CONNECTION_ERROR" : "연결 오류",

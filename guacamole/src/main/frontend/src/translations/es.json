@@ -63,6 +63,8 @@
         "ACTION_SHARE"                     : "@:APP.ACTION_SHARE",
         "ACTION_TOGGLE_KEYBOARD"           : "Teclado",
         "ACTION_UPLOAD_FILES"              : "Subir ficheros",
+        "ACTION_ZOOM_IN"                   : "Acercar",
+        "ACTION_ZOOM_OUT"                  : "Alejar",
 
         "DIALOG_HEADER_CONNECTING"       : "Conectando",
         "DIALOG_HEADER_CONNECTION_ERROR" : "Error de conexión",

@@ -78,6 +78,8 @@
         "ACTION_SHOW_CLIPBOARD"            : "Kliknutím zobrazíte obsah schránky.",
         "ACTION_TOGGLE_KEYBOARD"           : "Klávesnice",
         "ACTION_UPLOAD_FILES"              : "Nahrát soubory",
+        "ACTION_ZOOM_IN"                   : "Přiblížit",
+        "ACTION_ZOOM_OUT"                  : "Oddálit",
 
         "DIALOG_HEADER_CONNECTING"       : "Připojování",
         "DIALOG_HEADER_CONNECTION_ERROR" : "Chyba připojení",

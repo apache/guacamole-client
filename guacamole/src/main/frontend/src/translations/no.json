@@ -57,6 +57,8 @@
         "ACTION_SAVE_FILE"                 : "@:APP.ACTION_SAVE",
         "ACTION_TOGGLE_KEYBOARD"           : "Tastatur",
         "ACTION_UPLOAD_FILES"              : "Last Opp Filer",
+        "ACTION_ZOOM_IN"                   : "Zoom inn",
+        "ACTION_ZOOM_OUT"                  : "Zoom ut",
 
         "DIALOG_HEADER_CONNECTING"       : "Kobler til",
         "DIALOG_HEADER_CONNECTION_ERROR" : "Feil ved tilkobling",

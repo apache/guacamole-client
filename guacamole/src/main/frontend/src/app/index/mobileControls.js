@@ -84,6 +84,62 @@ angular.module('client').directive('guacMobileViewport', [function() {
                 client.clientProperties.focused = true;
         });
 
+        // Keep the soft keyboard open through touch-generated button clicks.
+        element.on('pointerdown', function(event) {
+            if (event.target.closest('button.mobile-zoom'))
+                event.preventDefault();
+        });
+
+        /**
+         * Calculate the next step within the limits of the focused display.
+         *
+         * @param {Number} step
+         *     The signed number of zoom steps.
+         *
+         * @returns {Number}
+         *     The terminal zoom level or desktop scale, or null at the limit.
+         */
+        scope.mobileZoomTarget = function(step) {
+            var client = scope.focusedClient;
+            if (!client ||
+                    client.clientState.connectionState !== 'CONNECTED')
+                return null;
+
+            var properties = client.clientProperties;
+            if (client.protocol === 'ssh') {
+                var level = (properties.sshZoomLevel || 0) + step;
+                return level >= -4 && level <= 6 ? level : null;
+            }
+
+            var scale = properties.scale;
+            var target = Math.max(properties.minScale,
+                Math.min(properties.maxScale, scale * Math.pow(1.2, step)));
+            return Number.isFinite(target) && target !== scale ? target : null;
+        };
+
+        /**
+         * Apply one zoom step to the focused terminal or desktop.
+         *
+         * @param {Number} step
+         *     The signed number of zoom steps.
+         */
+        scope.adjustMobileZoom = function(step) {
+            var target = scope.mobileZoomTarget(step);
+            if (target === null)
+                return;
+
+            var client = scope.focusedClient;
+            var properties = client.clientProperties;
+            if (client.protocol === 'ssh') {
+                properties.autoFit = true;
+                properties.sshZoomLevel = target;
+            }
+            else {
+                properties.autoFit = target === properties.minScale;
+                properties.scale = target;
+            }
+        };
+
         /**
          * Determine if the selected desktop has a per-connection pointer mode.
          *

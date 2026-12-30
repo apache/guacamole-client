@@ -77,6 +77,8 @@
         "ACTION_SHOW_CLIPBOARD"            : "Pano içeriğini görüntülemek için tıkla.",
         "ACTION_TOGGLE_KEYBOARD"           : "Klavye",
         "ACTION_UPLOAD_FILES"              : "Dosya Yükle",
+        "ACTION_ZOOM_IN"                   : "Yakınlaştır",
+        "ACTION_ZOOM_OUT"                  : "Uzaklaştır",
 
         "DIALOG_HEADER_CONNECTING"       : "Bağlanıyor",
         "DIALOG_HEADER_CONNECTION_ERROR" : "Bağlantı Hatası",
