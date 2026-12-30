@@ -58,8 +58,10 @@
 
         "ACTION_DISCONNECT"                : "Atvienoties",
         "ACTION_FULLSCREEN"                : "Pilnekrāna režīms",
+        "ACTION_OPEN_MENU"                 : "Izvēlne",
         "ACTION_RECONNECT"                 : "Pieslēgties atkārtoti",
         "ACTION_SHOW_CLIPBOARD"            : "Klikšķiniet, lai apskatītu starpliktuvē esošo informāciju.",
+        "ACTION_TOGGLE_KEYBOARD"           : "Tastatūra",
         "ACTION_UPLOAD_FILES"              : "Augšupielādēt failus",
 
         "DIALOG_HEADER_CONNECTING"       : "Notiek pieslēgšanās",
@@ -106,6 +108,7 @@
         "ERROR_UPLOAD_31D"     : "Pašlaik tiek pārsūtīts pārāk daudz failu. Lūdzu, pagaidiet, līdz esošie pārsūtījumi tiks pabeigti, un mēģiniet vēlreiz.",
         "ERROR_UPLOAD_DEFAULT" : "Guacamole serverī ir notikusi iekšēja kļūda, un savienojums ir pārtraukts. Ja problēma saglabājas, lūdzu, informējiet sistēmas administratoru vai pārbaudiet sistēmas žurnālus.",
 
+        "FIELD_HEADER_REMOTE_INPUT" : "Attālā tastatūras ievade",
         "HELP_CLIPBOARD"           : "Guacamole ietvaros kopētais/izgrieztais teksts parādīsies šeit. Izmaiņas zemāk esošajā tekstā ietekmēs attālināto starpliktuvi.",
         "HELP_INPUT_METHOD_NONE"   : "Netiek izmantota ievades metode. Tastatūras ievade tiek pieņemta no pieslēgtas fiziskas tastatūras.",
         "HELP_INPUT_METHOD_OSK"    : "Rādīt un pieņemt ievadi no iebūvētās Guacamole ekrāna tastatūras. Ekrāna tastatūra ļauj ievadīt taustiņu kombinācijas, kas citādi varētu būt neiespējamas (piemēram, Ctrl-Alt-Del).",
@@ -122,6 +125,19 @@
         "NAME_INPUT_METHOD_NONE"   : "Nav",
         "NAME_INPUT_METHOD_OSK"    : "Ekrāna tastatūra",
         "NAME_INPUT_METHOD_TEXT"   : "Teksta ievade",
+        "NAME_KEY_ALT"             : "Alt",
+        "NAME_KEY_CTRL"            : "Ctrl",
+        "NAME_KEY_DOWN"            : "Lejup",
+        "NAME_KEY_END"             : "Beigas",
+        "NAME_KEY_ENTER"           : "Enter",
+        "NAME_KEY_ESC"             : "Esc",
+        "NAME_KEY_HOME"            : "Sākums",
+        "NAME_KEY_LEFT"            : "Pa kreisi",
+        "NAME_KEY_PAGE_DOWN"       : "Lappusi lejup",
+        "NAME_KEY_PAGE_UP"         : "Lappusi augšup",
+        "NAME_KEY_RIGHT"           : "Pa labi",
+        "NAME_KEY_TAB"             : "Tab",
+        "NAME_KEY_UP"              : "Augšup",
         "NAME_MOUSE_MODE_ABSOLUTE" : "Skārienekrāns",
         "NAME_MOUSE_MODE_RELATIVE" : "Skārienpaliktnis",
 

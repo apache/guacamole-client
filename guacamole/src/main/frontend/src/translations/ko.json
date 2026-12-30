@@ -58,9 +58,11 @@
         "ACTION_LOGOUT"                    : "@:APP.ACTION_LOGOUT",
         "ACTION_NAVIGATE_BACK"             : "@:APP.ACTION_NAVIGATE_BACK",
         "ACTION_NAVIGATE_HOME"             : "@:APP.ACTION_NAVIGATE_HOME",
+        "ACTION_OPEN_MENU"                 : "메뉴",
         "ACTION_RECONNECT"                 : "다시 연결",
         "ACTION_SAVE_FILE"                 : "@:APP.ACTION_SAVE",
         "ACTION_SHARE"                     : "@:APP.ACTION_SHARE",
+        "ACTION_TOGGLE_KEYBOARD"           : "키보드",
         "ACTION_UPLOAD_FILES"              : "파일 업로드",
 
         "DIALOG_HEADER_CONNECTING"       : "연결 중",
@@ -94,6 +96,7 @@
         "ERROR_TUNNEL_31D"     : "개별 사용자의 동시 연결 사용 제한을 초과했기 때문에 Guacamole server가 이 연결에 대한 액세스를 거부하고 있습니다. 하나 이상의 연결을 닫고 다시 시도하십시오.",
         "ERROR_TUNNEL_DEFAULT" : "Guacamole 서버 내에서 내부 오류가 발생해서 연결이 종료되었습니다. 문제가 지속되면, 시스템 관리자에게 문의하거나 시스템 로그를 확인하십시오.",
 
+        "FIELD_HEADER_REMOTE_INPUT" : "원격 키보드 입력",
         "FIELD_PLACEHOLDER_FILTER" : "@:APP.FIELD_PLACEHOLDER_FILTER",
 
         "ERROR_UPLOAD_100"     : "파일 전송이 지원되지 않거나 활성화되지 않았습니다. 시스템 관리자에게 문의하거나 시스템 로그를 확인하십시오.",
@@ -125,8 +128,17 @@
         "NAME_INPUT_METHOD_TEXT"   : "텍스트 입력",
         "NAME_KEY_CTRL"            : "Ctrl",
         "NAME_KEY_ALT"             : "Alt",
+        "NAME_KEY_DOWN"            : "아래쪽 화살표",
+        "NAME_KEY_END"             : "끝",
+        "NAME_KEY_ENTER"           : "Enter",
         "NAME_KEY_ESC"             : "Esc",
+        "NAME_KEY_HOME"            : "처음",
+        "NAME_KEY_LEFT"            : "왼쪽 화살표",
+        "NAME_KEY_PAGE_DOWN"       : "다음 페이지",
+        "NAME_KEY_PAGE_UP"         : "이전 페이지",
+        "NAME_KEY_RIGHT"           : "오른쪽 화살표",
         "NAME_KEY_TAB"             : "Tab",
+        "NAME_KEY_UP"              : "위쪽 화살표",
         "NAME_MOUSE_MODE_ABSOLUTE" : "터치 스크린",
         "NAME_MOUSE_MODE_RELATIVE" : "터치 패드",
 

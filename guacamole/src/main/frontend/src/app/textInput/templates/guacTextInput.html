@@ -1,6 +1,41 @@
-<div class="text-input">
+<div class="text-input" guac-text-modifiers>
 
     <!-- Text input target -->
-    <div class="text-input-field"><div class="sent-history"><div class="sent-text" ng-repeat="text in sentText track by $index">{{text}}</div></div><textarea rows="1" class="target" autocorrect="off" autocapitalize="off" autofocus></textarea></div><div class="text-input-buttons"><guac-key keysym="65507" sticky="true" text="'CLIENT.NAME_KEY_CTRL'" pressed="ctrlPressed"></guac-key><guac-key keysym="65513" sticky="true" text="'CLIENT.NAME_KEY_ALT'" pressed="altPressed"></guac-key><guac-key keysym="65307" text="'CLIENT.NAME_KEY_ESC'"></guac-key><guac-key keysym="65289" text="'CLIENT.NAME_KEY_TAB'"></guac-key></div>
+    <div class="text-input-field">
+        <div class="sent-history"><div class="sent-text" ng-repeat="text in sentText track by $index">{{text}}</div></div>
+        <textarea rows="1" class="target" ng-attr-aria-label="{{ 'CLIENT.FIELD_HEADER_REMOTE_INPUT' | translate }}"
+                  autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" autofocus></textarea>
+    </div>
+    <div class="text-input-buttons">
+        <guac-key class="mobile-navigation-key" keysym="65361" text="'←'" ng-attr-aria-label="{{ 'CLIENT.NAME_KEY_LEFT' | translate }}"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65362" text="'↑'" ng-attr-aria-label="{{ 'CLIENT.NAME_KEY_UP' | translate }}"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65364" text="'↓'" ng-attr-aria-label="{{ 'CLIENT.NAME_KEY_DOWN' | translate }}"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65363" text="'→'" ng-attr-aria-label="{{ 'CLIENT.NAME_KEY_RIGHT' | translate }}"></guac-key>
+        <guac-key keysym="65507" sticky="true" text="'CLIENT.NAME_KEY_CTRL'" pressed="ctrlPressed"></guac-key>
+        <guac-key keysym="65513" sticky="true" text="'CLIENT.NAME_KEY_ALT'" pressed="altPressed"></guac-key>
+        <guac-key keysym="65307" text="'CLIENT.NAME_KEY_ESC'"></guac-key>
+        <guac-key keysym="65289" text="'CLIENT.NAME_KEY_TAB'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65293" text="'CLIENT.NAME_KEY_ENTER'" ng-attr-aria-label="{{ 'CLIENT.NAME_KEY_ENTER' | translate }}"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65365" text="'CLIENT.NAME_KEY_PAGE_UP'" ng-attr-aria-label="{{ 'CLIENT.NAME_KEY_PAGE_UP' | translate }}"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65366" text="'CLIENT.NAME_KEY_PAGE_DOWN'" ng-attr-aria-label="{{ 'CLIENT.NAME_KEY_PAGE_DOWN' | translate }}"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65360" text="'CLIENT.NAME_KEY_HOME'" ng-attr-aria-label="{{ 'CLIENT.NAME_KEY_HOME' | translate }}"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65367" text="'CLIENT.NAME_KEY_END'" ng-attr-aria-label="{{ 'CLIENT.NAME_KEY_END' | translate }}"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="47" text="'/'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="45" text="'-'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="124" text="'|'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="126" text="'~'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65470" text="'F1'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65471" text="'F2'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65472" text="'F3'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65473" text="'F4'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65474" text="'F5'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65475" text="'F6'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65476" text="'F7'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65477" text="'F8'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65478" text="'F9'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65479" text="'F10'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65480" text="'F11'"></guac-key>
+        <guac-key class="mobile-navigation-key" keysym="65481" text="'F12'"></guac-key>
+    </div>
 
 </div>

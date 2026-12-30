@@ -46,6 +46,10 @@ Guacamole.InputSink = function InputSink() {
      * @type {!Element}
      */
     var field = document.createElement('textarea');
+    field.setAttribute('autocorrect', 'off');
+    field.setAttribute('autocapitalize', 'none');
+    field.setAttribute('autocomplete', 'off');
+    field.spellcheck = false;
     field.style.position   = 'fixed';
     field.style.outline    = 'none';
     field.style.border     = 'none';

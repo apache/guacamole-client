@@ -72,10 +72,12 @@
         "ACTION_LOGOUT"                    : "@:APP.ACTION_LOGOUT",
         "ACTION_NAVIGATE_BACK"             : "@:APP.ACTION_NAVIGATE_BACK",
         "ACTION_NAVIGATE_HOME"             : "@:APP.ACTION_NAVIGATE_HOME",
+        "ACTION_OPEN_MENU"                 : "菜单",
         "ACTION_RECONNECT"                 : "重新连接",
         "ACTION_SAVE_FILE"                 : "@:APP.ACTION_SAVE",
         "ACTION_SHARE"                     : "@:APP.ACTION_SHARE",
         "ACTION_SHOW_CLIPBOARD"            : "点击查看剪贴板内容。",
+        "ACTION_TOGGLE_KEYBOARD"           : "键盘",
         "ACTION_UPLOAD_FILES"              : "上传文件",
 
         "DIALOG_HEADER_CONNECTING"       : "正在连接",
@@ -121,6 +123,7 @@
         "ERROR_UPLOAD_31D"     : "正在同时传输太多文件。请等待当前的传输任务完成后，再重试。",
         "ERROR_UPLOAD_DEFAULT" : "本连接因为 Guacamole 服务器出现了内部错误而被终止。如果问题持续，请通知您的系统管理员，或检查您的系统日志。",
 
+        "FIELD_HEADER_REMOTE_INPUT" : "远程键盘输入",
         "FIELD_PLACEHOLDER_FILTER" : "@:APP.FIELD_PLACEHOLDER_FILTER",
 
         "HELP_CLIPBOARD"           : "复制/剪切的文本将出现在这里。对下面文本内容所作的修改将会影响远程电脑上的剪贴板。",
@@ -142,8 +145,17 @@
         "NAME_INPUT_METHOD_TEXT"   : "文本输入",
         "NAME_KEY_CTRL"            : "Ctrl",
         "NAME_KEY_ALT"             : "Alt",
+        "NAME_KEY_DOWN"            : "向下",
+        "NAME_KEY_END"             : "行尾",
+        "NAME_KEY_ENTER"           : "回车",
         "NAME_KEY_ESC"             : "Esc",
+        "NAME_KEY_HOME"            : "行首",
+        "NAME_KEY_LEFT"            : "向左",
+        "NAME_KEY_PAGE_DOWN"       : "下一页",
+        "NAME_KEY_PAGE_UP"         : "上一页",
+        "NAME_KEY_RIGHT"           : "向右",
         "NAME_KEY_TAB"             : "Tab",
+        "NAME_KEY_UP"              : "向上",
         "NAME_MOUSE_MODE_ABSOLUTE" : "触摸屏",
         "NAME_MOUSE_MODE_RELATIVE" : "触控板",
 

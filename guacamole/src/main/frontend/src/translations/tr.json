@@ -70,10 +70,12 @@
         "ACTION_LOGOUT"                    : "@:APP.ACTION_LOGOUT",
         "ACTION_NAVIGATE_BACK"             : "@:APP.ACTION_NAVIGATE_BACK",
         "ACTION_NAVIGATE_HOME"             : "@:APP.ACTION_NAVIGATE_HOME",
+        "ACTION_OPEN_MENU"                 : "Menü",
         "ACTION_RECONNECT"                 : "Yeniden Bağlan",
         "ACTION_SAVE_FILE"                 : "@:APP.ACTION_SAVE",
         "ACTION_SHARE"                     : "@:APP.ACTION_SHARE",
         "ACTION_SHOW_CLIPBOARD"            : "Pano içeriğini görüntülemek için tıkla.",
+        "ACTION_TOGGLE_KEYBOARD"           : "Klavye",
         "ACTION_UPLOAD_FILES"              : "Dosya Yükle",
 
         "DIALOG_HEADER_CONNECTING"       : "Bağlanıyor",
@@ -119,6 +121,7 @@
         "ERROR_UPLOAD_31D"     : "Şu anda çok miktarda dosya aktarılıyor. Lütfen mevcut aktarımların tamamlanmasını bekleyin ve sonra tekrar deneyin.",
         "ERROR_UPLOAD_DEFAULT" : "Guacamole sunucusunda bir iç hata oluştu ve bağlantı sonlandırıldı. Eğer sorun devam ederse sistem yöneticinizi bilgilendirin veya sistem günlüklerini kontrol edin.",
 
+        "FIELD_HEADER_REMOTE_INPUT" : "Uzak klavye girişi",
         "FIELD_PLACEHOLDER_FILTER" : "@:APP.FIELD_PLACEHOLDER_FILTER",
 
         "HELP_CLIPBOARD"           : "Guacamole içerisinde kopyalanan/kesilen metinler burada görünür. Aşağıdaki metinde yapılan değişiklikler uzak panoyu etkiler.",
@@ -140,8 +143,17 @@
         "NAME_INPUT_METHOD_TEXT"   : "Metin girişi",
         "NAME_KEY_CTRL"            : "Ctrl",
         "NAME_KEY_ALT"             : "Alt",
+        "NAME_KEY_DOWN"            : "Aşağı ok",
+        "NAME_KEY_END"             : "Son",
+        "NAME_KEY_ENTER"           : "Enter",
         "NAME_KEY_ESC"             : "Esc",
+        "NAME_KEY_HOME"            : "Başlangıç",
+        "NAME_KEY_LEFT"            : "Sol ok",
+        "NAME_KEY_PAGE_DOWN"       : "Sayfa aşağı",
+        "NAME_KEY_PAGE_UP"         : "Sayfa yukarı",
+        "NAME_KEY_RIGHT"           : "Sağ ok",
         "NAME_KEY_TAB"             : "Tab",
+        "NAME_KEY_UP"              : "Yukarı ok",
         "NAME_MOUSE_MODE_ABSOLUTE" : "Dokunmatik ekran",
         "NAME_MOUSE_MODE_RELATIVE" : "Dokunmatik yüzey",
 

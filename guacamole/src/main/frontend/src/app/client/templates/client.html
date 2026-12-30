@@ -4,6 +4,12 @@
     <!-- Client view -->
     <div class="client-view">
         <div class="client-view-content">
+            <div class="mobile-client-toolbar" guac-mobile-viewport>
+                <button type="button" ng-click="menu.shown = !menu.shown" aria-controls="guac-menu"
+                        ng-attr-aria-expanded="{{ !!menu.shown }}" translate="CLIENT.ACTION_OPEN_MENU"></button>
+                <button type="button" guac-mobile-keyboard
+                        ng-attr-aria-pressed="{{ showTextInput }}" translate="CLIENT.ACTION_TOGGLE_KEYBOARD"></button>
+            </div>
 
             <!-- Central portion of view -->
             <div class="client-body" guac-touch-drag="menuDrag">

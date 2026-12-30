@@ -58,9 +58,11 @@
         "ACTION_LOGOUT"                    : "@:APP.ACTION_LOGOUT",
         "ACTION_NAVIGATE_BACK"             : "@:APP.ACTION_NAVIGATE_BACK",
         "ACTION_NAVIGATE_HOME"             : "@:APP.ACTION_NAVIGATE_HOME",
+        "ACTION_OPEN_MENU"                 : "Menu",
         "ACTION_RECONNECT"                 : "Reconectar",
         "ACTION_SAVE_FILE"                 : "@:APP.ACTION_SAVE",
         "ACTION_SHARE"                     : "@:APP.ACTION_SHARE",
+        "ACTION_TOGGLE_KEYBOARD"           : "Teclado",
         "ACTION_UPLOAD_FILES"              : "Enviar Arquivos",
 
         "DIALOG_HEADER_CONNECTING"       : "Conectando",
@@ -106,6 +108,7 @@
         "ERROR_UPLOAD_31D"     : "Muitos arquivos estão sendo transferidos ao mesmo tempo. Por favor aguarde que as transferências atuais terminem e tente novamente.",
         "ERROR_UPLOAD_DEFAULT" : "Um erro interno ocorreu no servidor do Guacamole e a conexão foi finalizada. Se o problema persistir, por favor informe o administrador do sistema, ou verifique os logs do sistema.",
 
+        "FIELD_HEADER_REMOTE_INPUT" : "Entrada de teclado remoto",
         "FIELD_PLACEHOLDER_FILTER" : "@:APP.FIELD_PLACEHOLDER_FILTER",
 
         "HELP_CLIPBOARD"           : "Texto copiado/cortado dentro do Guacamole será mostrado aqui. Mudanças no text abaixo afetarão a área de transferência remota.",
@@ -125,8 +128,17 @@
         "NAME_INPUT_METHOD_TEXT"   : "Entrada de texto",
         "NAME_KEY_CTRL"            : "Ctrl",
         "NAME_KEY_ALT"             : "Alt",
+        "NAME_KEY_DOWN"            : "Baixo",
+        "NAME_KEY_END"             : "Fim",
+        "NAME_KEY_ENTER"           : "Enter",
         "NAME_KEY_ESC"             : "Esc",
+        "NAME_KEY_HOME"            : "Início",
+        "NAME_KEY_LEFT"            : "Esquerda",
+        "NAME_KEY_PAGE_DOWN"       : "Página abaixo",
+        "NAME_KEY_PAGE_UP"         : "Página acima",
+        "NAME_KEY_RIGHT"           : "Direita",
         "NAME_KEY_TAB"             : "Tab",
+        "NAME_KEY_UP"              : "Cima",
         "NAME_MOUSE_MODE_ABSOLUTE" : "Tela de toque",
         "NAME_MOUSE_MODE_RELATIVE" : "Touchpad",
 

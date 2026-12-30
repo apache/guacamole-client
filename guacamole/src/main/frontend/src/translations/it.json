@@ -69,10 +69,12 @@
         "ACTION_LOGOUT"                    : "@:APP.ACTION_LOGOUT",
         "ACTION_NAVIGATE_BACK"             : "@:APP.ACTION_NAVIGATE_BACK",
         "ACTION_NAVIGATE_HOME"             : "@:APP.ACTION_NAVIGATE_HOME",
+        "ACTION_OPEN_MENU"                 : "Menu",
         "ACTION_RECONNECT"                 : "Riconnetti",
         "ACTION_SAVE_FILE"                 : "@:APP.ACTION_SAVE",
         "ACTION_SHARE"                     : "@:APP.ACTION_SHARE",
         "ACTION_SHOW_CLIPBOARD"            : "Fare clic per visualizzare il contenuto degli appunti.",
+        "ACTION_TOGGLE_KEYBOARD"           : "Tastiera",
         "ACTION_UPLOAD_FILES"              : "Carica un file",
 
         "DIALOG_HEADER_CONNECTING"       : "Connessione in corso",
@@ -118,6 +120,7 @@
         "ERROR_UPLOAD_31D"     : "Ci sono troppi file in coda per il trasferimento. Attendi che siano completati i trasferimenti in atto e riprova.",
         "ERROR_UPLOAD_DEFAULT" : "Si è verificato un errore sul server e la connessione è stata chiusa. Riprova o contatta il tuo amministratore di sistema.",
 
+        "FIELD_HEADER_REMOTE_INPUT" : "Input da tastiera remota",
         "FIELD_PLACEHOLDER_FILTER" : "@:APP.FIELD_PLACEHOLDER_FILTER",
 
         "HELP_CLIPBOARD"           : "Il testo copiato/tagliato appare qui. I cambiamenti effettuati al testo qui sotto saranno riportati negli appunti remoti.",
@@ -137,8 +140,17 @@
         "NAME_INPUT_METHOD_TEXT"   : "Inserimento Testo",
         "NAME_KEY_CTRL"            : "Ctrl",
         "NAME_KEY_ALT"             : "Alt",
+        "NAME_KEY_DOWN"            : "Giù",
+        "NAME_KEY_END"             : "Fine",
+        "NAME_KEY_ENTER"           : "Invio",
         "NAME_KEY_ESC"             : "Esc",
+        "NAME_KEY_HOME"            : "Inizio",
+        "NAME_KEY_LEFT"            : "Sinistra",
+        "NAME_KEY_PAGE_DOWN"       : "Pagina giù",
+        "NAME_KEY_PAGE_UP"         : "Pagina su",
+        "NAME_KEY_RIGHT"           : "Destra",
         "NAME_KEY_TAB"             : "Tab",
+        "NAME_KEY_UP"              : "Su",
         "NAME_MOUSE_MODE_ABSOLUTE" : "Touchscreen",
         "NAME_MOUSE_MODE_RELATIVE" : "Touchpad",
 
