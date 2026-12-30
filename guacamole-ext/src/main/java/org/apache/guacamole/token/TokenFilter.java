@@ -174,15 +174,20 @@ public class TokenFilter {
             // Pull token value
             String tokenName = matcher.getName();
             String tokenValue = getToken(tokenName);
+            final String modifier = matcher.getModifier();
 
             // Apply token modifier, if any
             if (tokenValue != null) {
-                final String modifier = matcher.getModifier();
                 if (modifier != null)
                     output.append(applyModifier(tokenValue, modifier));
                 else
                     output.append(tokenValue);
             }
+
+            // OPTIONAL modifier has been applied, so treat as blank
+            // value.
+            else if (modifier != null && modifier.equals("OPTIONAL"))
+                continue;
 
             // Fail outright for unknown tokens if strict mode is enabled
             else if (strict)
