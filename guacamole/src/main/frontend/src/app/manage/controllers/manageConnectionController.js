@@ -342,7 +342,7 @@ angular.module('manage').controller('manageConnectionController', ['$scope', '$i
             const url = Protocol.getWebLinkURL(connection.attributes['web-link-url']);
             if (!url)
                 return $q.reject(new Error({
-                    translatableMessage : { key : 'PROTOCOL_WEB_LINK.INVALID_URL' }
+                    translatableMessage : { key : 'PROTOCOL_WEB_LINK.ERROR_INVALID_URL' }
                 }));
 
             // A link has no remote credentials. Only its public destination

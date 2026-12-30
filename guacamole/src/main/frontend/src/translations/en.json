@@ -1255,13 +1255,6 @@
 
     },
 
-    "PROTOCOL_WEB_LINK" : {
-        "NAME"        : "Web Link (HTTP/HTTPS)",
-        "URL"         : "URL",
-        "HELP"        : "Anyone with access to this connection can see the full URL. Do not include credentials or secret tokens.",
-        "INVALID_URL" : "Enter an absolute HTTP or HTTPS URL without a username or password."
-    },
-
     "PROTOCOL_VNC" : {
 
         "FIELD_HEADER_AUDIO_SERVERNAME" : "Audio server name:",
@@ -1373,6 +1366,18 @@
         "SECTION_HEADER_REPEATER"       : "VNC Repeater",
         "SECTION_HEADER_SFTP"           : "SFTP",
         "SECTION_HEADER_WOL"            : "Wake-on-LAN (WoL)"
+
+    },
+
+    "PROTOCOL_WEB_LINK" : {
+
+        "ERROR_INVALID_URL" : "Enter an absolute HTTP or HTTPS URL without a username or password.",
+
+        "FIELD_HEADER_URL" : "URL:",
+
+        "HELP_URL" : "Anyone with access to this connection can see the full URL. Do not include credentials or secret tokens.",
+
+        "NAME" : "Web Link (HTTP/HTTPS)"
 
     },
 

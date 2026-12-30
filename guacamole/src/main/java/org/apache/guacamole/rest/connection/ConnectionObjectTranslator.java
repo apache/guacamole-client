@@ -19,6 +19,10 @@
 
 package org.apache.guacamole.rest.connection;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.Map;
+import org.apache.guacamole.GuacamoleClientException;
 import org.apache.guacamole.GuacamoleException;
 import org.apache.guacamole.net.auth.Connection;
 import org.apache.guacamole.net.auth.UserContext;
@@ -65,9 +69,37 @@ public class ConnectionObjectTranslator
             Connection existingObject, APIConnection object)
             throws GuacamoleException {
 
-        // Filter object attributes by defined schema
-        object.setAttributes(filterAttributes(
-                userContext.getConnectionAttributes(), object.getAttributes()));
+        // Keep provider-specific attributes restricted to the declared schema.
+        Map<String, String> attributes = filterAttributes(
+                userContext.getConnectionAttributes(), object.getAttributes());
+
+        // A web link is opened directly by the browser. Only its public
+        // destination may be read without access to connection parameters.
+        if ("web-link".equals(object.getProtocol())) {
+            String destination = object.getAttributes().get("web-link-url");
+            if (destination == null)
+                throw new GuacamoleClientException("Missing web link URL.");
+
+            try {
+                URI url = new URI(destination);
+                if (!("http".equalsIgnoreCase(url.getScheme())
+                        || "https".equalsIgnoreCase(url.getScheme()))
+                        || url.getHost() == null || url.getRawUserInfo() != null)
+                    throw new GuacamoleClientException("Invalid web link URL.");
+            }
+            catch (URISyntaxException e) {
+                throw new GuacamoleClientException("Invalid web link URL.");
+            }
+
+            attributes.put("web-link-url", destination);
+        }
+
+        // Explicitly remove the old destination when changing protocol.
+        else if (existingObject != null && "web-link".equals(
+                existingObject.getConfiguration().getProtocol()))
+            attributes.put("web-link-url", null);
+
+        object.setAttributes(attributes);
 
     }
 

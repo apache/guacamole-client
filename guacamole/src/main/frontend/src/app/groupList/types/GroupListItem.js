@@ -190,7 +190,8 @@ angular.module('groupList').factory('GroupListItem', ['$injector', function defi
         this.getClientURL = template.getClientURL || function getClientURL() {
 
             if (this.protocol === 'web-link')
-                return Protocol.getWebLinkURL(this.wrappedItem.attributes['web-link-url']);
+                return Protocol.getWebLinkURL(this.wrappedItem.attributes
+                        && this.wrappedItem.attributes['web-link-url']);
 
             // There is a client page for this item only if it has an
             // associated client identifier
