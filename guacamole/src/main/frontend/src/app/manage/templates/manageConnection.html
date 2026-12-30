@@ -47,7 +47,14 @@
     <!-- Connection parameters -->
     <h2 class="header">{{'MANAGE_CONNECTION.SECTION_HEADER_PARAMETERS' | translate}}</h2>
     <div class="section connection-parameters" ng-class="{loading: !parameters}">
-        <guac-form namespace="getNamespace(connection.protocol)"
+        <div ng-if="connection.protocol === 'web-link'">
+            <label for="web-link-url" translate="PROTOCOL_WEB_LINK.FIELD_HEADER_URL"></label>
+            <input type="text" id="web-link-url" name="web-link-url"
+                   ng-model="connection.attributes['web-link-url']" autocomplete="off"/>
+            <p translate="PROTOCOL_WEB_LINK.HELP_URL"></p>
+        </div>
+        <guac-form ng-if="connection.protocol !== 'web-link'"
+                   namespace="getNamespace(connection.protocol)"
                    content="protocols[connection.protocol].connectionForms"
                    model="parameters"></guac-form>
     </div>

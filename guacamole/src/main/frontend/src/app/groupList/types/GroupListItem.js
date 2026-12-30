@@ -23,6 +23,7 @@
 angular.module('groupList').factory('GroupListItem', ['$injector', function defineGroupListItem($injector) {
 
     // Required types
+    var Protocol         = $injector.get('Protocol');
     var ClientIdentifier = $injector.get('ClientIdentifier');
     var ConnectionGroup  = $injector.get('ConnectionGroup');
 
@@ -71,6 +72,15 @@ angular.module('groupList').factory('GroupListItem', ['$injector', function defi
          * @type String
          */
         this.protocol = template.protocol;
+
+        /**
+         * Whether the destination should open in a separate browsing context
+         * so closing its tab returns a touch user to Home.
+         *
+         * @type Boolean
+         */
+        this.openInNewTab = this.protocol === 'web-link'
+                && window.matchMedia('(pointer: coarse)').matches;
 
         /**
          * All children items of this item. If this item contains no children,
@@ -178,6 +188,10 @@ angular.module('groupList').factory('GroupListItem', ['$injector', function defi
          *     or null if this GroupListItem cannot be connected to.
          */
         this.getClientURL = template.getClientURL || function getClientURL() {
+
+            if (this.protocol === 'web-link')
+                return Protocol.getWebLinkURL(this.wrappedItem.attributes
+                        && this.wrappedItem.attributes['web-link-url']);
 
             // There is a client page for this item only if it has an
             // associated client identifier

@@ -1369,6 +1369,18 @@
 
     },
 
+    "PROTOCOL_WEB_LINK" : {
+
+        "ERROR_INVALID_URL" : "Enter an absolute HTTP or HTTPS URL without a username or password.",
+
+        "FIELD_HEADER_URL" : "URL:",
+
+        "HELP_URL" : "Anyone with access to this connection can see the full URL. Do not include credentials or secret tokens.",
+
+        "NAME" : "Web Link (HTTP/HTTPS)"
+
+    },
+
     "SETTINGS" : {
 
         "SECTION_HEADER_SETTINGS" : "Settings"

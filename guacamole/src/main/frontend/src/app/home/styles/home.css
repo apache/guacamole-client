@@ -110,3 +110,7 @@ a.home-connection, .empty.balancer a.home-connection-group {
 .recent-connections .connection .remove-recent:hover {
     opacity: 1.0;
 }
+
+.home-connection .icon.web-link {
+    background-image: url(images/action-icons/web-link.svg);
+}

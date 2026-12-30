@@ -1,4 +1,5 @@
 <a class="home-connection"
+   rel="noopener noreferrer" ng-attr-target="{{ item.openInNewTab ? '_blank' : undefined }}"
    ng-href="{{ item.getClientURL() }}"
    ng-class="{active: item.getActiveConnections()}">
 
