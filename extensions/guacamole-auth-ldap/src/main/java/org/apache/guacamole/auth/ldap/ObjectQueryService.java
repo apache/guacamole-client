@@ -24,9 +24,11 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import org.apache.directory.api.ldap.model.cursor.CursorException;
 import org.apache.directory.api.ldap.model.cursor.SearchCursor;
@@ -39,7 +41,11 @@ import org.apache.directory.api.ldap.model.filter.EqualityNode;
 import org.apache.directory.api.ldap.model.filter.ExprNode;
 import org.apache.directory.api.ldap.model.filter.OrNode;
 import org.apache.directory.api.ldap.model.filter.PresenceNode;
+import org.apache.directory.api.ldap.model.message.ResultCodeEnum;
 import org.apache.directory.api.ldap.model.message.SearchRequest;
+import org.apache.directory.api.ldap.model.message.SearchResultDone;
+import org.apache.directory.api.ldap.model.message.controls.PagedResults;
+import org.apache.directory.api.ldap.model.message.controls.PagedResultsImpl;
 import org.apache.directory.api.ldap.model.name.Dn;
 import org.apache.directory.ldap.client.api.LdapNetworkConnection;
 import org.apache.guacamole.GuacamoleException;
@@ -63,7 +69,26 @@ public class ObjectQueryService {
      * Logger for this class.
      */
     private static final Logger logger = LoggerFactory.getLogger(ObjectQueryService.class);
-    
+
+    /**
+     * The maximum number of results to request from the LDAP server at once.
+     * If the configuration of the LDAP server being queried allows more
+     * results than this, those results are retrieved as multiple pages. This
+     * is the maximum number of results that Active Directory returns in
+     * response to any one request by default.
+     */
+    private static final int PAGE_SIZE = 1000;
+
+    /**
+     * All result codes which may indicate that an LDAP server has refused to
+     * perform a search only because results were requested in pages.
+     */
+    private static final Set<ResultCodeEnum> PAGING_REFUSED = Collections.unmodifiableSet(EnumSet.of(
+        ResultCodeEnum.ADMIN_LIMIT_EXCEEDED,
+        ResultCodeEnum.UNAVAILABLE_CRITICAL_EXTENSION,
+        ResultCodeEnum.UNWILLING_TO_PERFORM
+    ));
+
     /**
      * Service for connecting to LDAP directory.
      */
@@ -174,6 +199,39 @@ public class ObjectQueryService {
     }
 
     /**
+     * Returns the cookie that must be sent to the LDAP server to retrieve the
+     * page of search results following the page that ended with the given
+     * response.
+     *
+     * @param response
+     *     The response received from the LDAP server after all results within
+     *     the current page, or null if there was no such response.
+     *
+     * @return
+     *     The cookie that must be sent to retrieve the next page of results,
+     *     or null if there are no further pages, including if the results were
+     *     not paged at all.
+     */
+    private byte[] getNextPageCookie(SearchResultDone response) {
+
+        if (response == null)
+            return null;
+
+        PagedResults paging = (PagedResults) response.getControl(PagedResults.OID);
+        if (paging == null)
+            return null;
+
+        // Any cookie sent with an error does not refer to a further page
+        if (response.getLdapResult().getResultCode() != ResultCodeEnum.SUCCESS)
+            return null;
+
+        // The absence of further pages is represented by an empty cookie
+        byte[] cookie = paging.getCookie();
+        return cookie != null && cookie.length > 0 ? cookie : null;
+
+    }
+
+    /**
      * Executes an arbitrary LDAP query using the given connection, returning a
      * list of all results. Only objects beneath the given base DN are
      * included in the search.
@@ -232,66 +290,122 @@ public class ObjectQueryService {
         if (attributes != null)
             request.addAttributes(attributes.toArray(new String[0]));
 
+        // Request results in pages if more results are allowed than the server
+        // may be willing to return in response to a single request
+        int maxResults = config.getMaxResults();
+        PagedResults paging = null;
+        if (maxResults == 0 || maxResults > PAGE_SIZE) {
+            paging = new PagedResultsImpl();
+            paging.setSize(PAGE_SIZE);
+            request.addControl(paging);
+        }
+
         // Produce list of all entries in the search result, automatically
         // following referrals if configured to do so
         List<Entry> entries = new ArrayList<>();
-        try (SearchCursor results = ldapConnection.search(request)) {
+        int received = 0;
+        boolean searchAgain;
+        do {
+            try (SearchCursor results = ldapConnection.search(request)) {
 
-            while (results.next()) {
+                while (results.next()) {
 
-                // Add entry directly if no referral is involved
-                if (results.isEntry())
-                    entries.add(results.getEntry());
-
-                // If a referral must be followed to obtain further results,
-                // retrieval of those results depends on whether such referral
-                // following is enabled
-                else if (results.isReferral()) {
-
-                    // Follow received referrals only if configured to do so
-                    if (request.isFollowReferrals()) {
-                        for (String url : results.getReferral().getLdapUrls()) {
-
-                            // Connect to referred LDAP server to retrieve further results, ensuring the network
-                            // connection is always closed when it will no longer be used
-                            try (LdapNetworkConnection referralConnection = ldapService.bindAs(config, url, ldapConnection)) {
-                                if (referralConnection != null) {
-                                    logger.debug("Following referral to \"{}\"...", url);
-                                    entries.addAll(search(config, referralConnection, baseDN, query, searchHop + 1, attributes));
-                                }
-                                else
-                                    logger.debug("Could not bind with LDAP "
-                                            + "server indicated by referral "
-                                            + "URL \"{}\".", url);
-                            }
-                            catch (GuacamoleException e) {
-                                logger.warn("Referral to \"{}\" could not be followed: {}", url, e.getMessage(), e);
-                            }
-
-                        }
+                    // Add entry directly if no referral is involved
+                    if (results.isEntry()) {
+                        entries.add(results.getEntry());
+                        received++;
                     }
 
-                    // Log if referrals may be applicable but they aren't being
-                    // followed
-                    else
-                        logger.debug("Referrals to one or more other LDAP "
-                                + "servers were received but are being "
-                                + "ignored because following of referrals is "
-                                + "not enabled. If referrals must be "
-                                + "followed, consider setting the \"{}\" "
-                                + "property to \"true\".", LDAPGuacamoleProperties.LDAP_FOLLOW_REFERRALS.getName());
+                    // If a referral must be followed to obtain further results,
+                    // retrieval of those results depends on whether such referral
+                    // following is enabled
+                    else if (results.isReferral()) {
+
+                        // Follow received referrals only if configured to do so
+                        if (request.isFollowReferrals()) {
+                            for (String url : results.getReferral().getLdapUrls()) {
+
+                                // Connect to referred LDAP server to retrieve further results, ensuring the network
+                                // connection is always closed when it will no longer be used
+                                try (LdapNetworkConnection referralConnection = ldapService.bindAs(config, url, ldapConnection)) {
+                                    if (referralConnection != null) {
+                                        logger.debug("Following referral to \"{}\"...", url);
+                                        entries.addAll(search(config, referralConnection, baseDN, query, searchHop + 1, attributes));
+                                    }
+                                    else
+                                        logger.debug("Could not bind with LDAP "
+                                                + "server indicated by referral "
+                                                + "URL \"{}\".", url);
+                                }
+                                catch (GuacamoleException e) {
+                                    logger.warn("Referral to \"{}\" could not be followed: {}", url, e.getMessage(), e);
+                                }
+
+                            }
+                        }
+
+                        // Log if referrals may be applicable but they aren't being
+                        // followed
+                        else
+                            logger.debug("Referrals to one or more other LDAP "
+                                    + "servers were received but are being "
+                                    + "ignored because following of referrals is "
+                                    + "not enabled. If referrals must be "
+                                    + "followed, consider setting the \"{}\" "
+                                    + "property to \"true\".", LDAPGuacamoleProperties.LDAP_FOLLOW_REFERRALS.getName());
+
+                    }
 
                 }
 
+                SearchResultDone done = results.getSearchResultDone();
+                ResultCodeEnum result = done != null ? done.getLdapResult().getResultCode() : null;
+                boolean limitReached = maxResults != 0 && received >= maxResults;
+
+                // Continue with the next page, if any, without exceeding the
+                // configured maximum number of results
+                byte[] cookie = getNextPageCookie(done);
+                searchAgain = cookie != null && !limitReached;
+                if (searchAgain) {
+                    paging.setCookie(cookie);
+                    if (maxResults != 0)
+                        paging.setSize(Math.min(PAGE_SIZE, maxResults - received));
+                }
+
+                // Search without paging if the server refuses paged searches
+                // (OpenLDAP, for example, can be configured to do so)
+                else if (paging != null && entries.isEmpty() && PAGING_REFUSED.contains(result)) {
+                    logger.debug("Paged search of \"{}\" was refused by the LDAP "
+                            + "server ({}). Retrying without paging.", baseDN, result);
+                    request.removeControl(paging);
+                    paging = null;
+                    searchAgain = true;
+                }
+
+                // Warn if the server failed to provide all pages
+                else if (paging != null && !limitReached && received > 0
+                        && result != ResultCodeEnum.SUCCESS)
+                    logger.warn("LDAP search results for \"{}\" are incomplete. "
+                            + "The LDAP server stopped after {} result(s): {}",
+                            baseDN, received, result);
+
+                // Do not continue if the connection has been lost, as the LDAP
+                // API would silently reconnect without binding again
+                if (searchAgain && !ldapConnection.isConnected()) {
+                    logger.warn("LDAP search results for \"{}\" are incomplete. "
+                            + "The connection to the LDAP server was lost "
+                            + "after {} result(s).", baseDN, received);
+                    searchAgain = false;
+                }
+
             }
+            catch (CursorException | IOException | LdapException e) {
+                throw new GuacamoleServerException("Unable to query list of "
+                        + "objects from LDAP directory: " + e.getMessage(), e);
+            }
+        } while (searchAgain);
 
-            return entries;
-
-        }
-        catch (CursorException | IOException | LdapException e) {
-            throw new GuacamoleServerException("Unable to query list of "
-                    + "objects from LDAP directory: " + e.getMessage(), e);
-        }
+        return entries;
 
     }
 
