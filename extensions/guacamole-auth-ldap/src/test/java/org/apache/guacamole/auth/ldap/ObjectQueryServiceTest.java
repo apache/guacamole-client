@@ -66,9 +66,11 @@ public class ObjectQueryServiceTest {
     private static final int SERVER_LIMIT = 1000;
 
     /**
-     * The degree to which a simulated LDAP server supports paged searches.
+     * The degree to which a simulated LDAP server supports paged searches. If
+     * DISCONNECTS, the server supports paged searches but closes the
+     * connection after the first page.
      */
-    private enum PagingSupport { SUPPORTED, IGNORED, REFUSED }
+    private enum PagingSupport { SUPPORTED, IGNORED, REFUSED, DISCONNECTS }
 
     /**
      * Connection to a simulated LDAP server which returns no more than
@@ -97,6 +99,11 @@ public class ObjectQueryServiceTest {
         }
 
         @Override
+        public boolean isConnected() {
+            return support != PagingSupport.DISCONNECTS || requests == 0;
+        }
+
+        @Override
         public SearchCursor search(SearchRequest request) throws LdapException {
 
             requests++;
@@ -120,7 +127,7 @@ public class ObjectQueryServiceTest {
 
             // The cookie sent by this server is simply the index of the first
             // entry of the next page
-            else if (paging != null && support == PagingSupport.SUPPORTED) {
+            else if (paging != null && support != PagingSupport.IGNORED) {
 
                 byte[] cookie = paging.getCookie();
                 if (cookie != null && cookie.length > 0)
@@ -232,6 +239,16 @@ public class ObjectQueryServiceTest {
     public void testPagingUnavailable() throws Exception {
         verifySearch(PagingSupport.IGNORED, 5000, SERVER_LIMIT, 1);
         verifySearch(PagingSupport.REFUSED, 5000, SERVER_LIMIT, 2);
+    }
+
+    /**
+     * Verifies that no further pages are requested once the connection has
+     * been lost, as those requests would be sent over a new connection that is
+     * not bound as any user.
+     */
+    @Test
+    public void testConnectionLost() throws Exception {
+        verifySearch(PagingSupport.DISCONNECTS, 5000, SERVER_LIMIT, 1);
     }
 
 }

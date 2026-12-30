@@ -389,6 +389,15 @@ public class ObjectQueryService {
                             + "The LDAP server stopped after {} result(s): {}",
                             baseDN, received, result);
 
+                // Do not continue if the connection has been lost, as the LDAP
+                // API would silently reconnect without binding again
+                if (searchAgain && !ldapConnection.isConnected()) {
+                    logger.warn("LDAP search results for \"{}\" are incomplete. "
+                            + "The connection to the LDAP server was lost "
+                            + "after {} result(s).", baseDN, received);
+                    searchAgain = false;
+                }
+
             }
             catch (CursorException | IOException | LdapException e) {
                 throw new GuacamoleServerException("Unable to query list of "
