@@ -114,19 +114,16 @@
             <foreach collection="terms" item="term" open=" AND " separator=" AND ">
                 (
 
-                    [guacamole_connection_history].user_id IN (
-                        SELECT user_id
-                        FROM [guacamole_user]
-                        WHERE
-                            <choose>
-                                <when test="caseSensitivity.caseSensitiveUsernames()">
-                                    CHARINDEX(#{term.term,jdbcType=VARCHAR} IN username) > 0
-                                </when>
-                                <otherwise>
-                                    CHARINDEX(LOWER(#{term.term,jdbcType=VARCHAR}) IN LOWER(username)) > 0
-                                </otherwise>
-                            </choose>
-                    )
+                    <choose>
+                        <when test="caseSensitivity.caseSensitiveUsernames()">
+                            CHARINDEX(#{term.term,jdbcType=VARCHAR}, [guacamole_connection_history].username) > 0
+                        </when>
+                        <otherwise>
+                            CHARINDEX(LOWER(#{term.term,jdbcType=VARCHAR}), LOWER([guacamole_connection_history].username)) > 0
+                        </otherwise>
+                    </choose>
+
+                    OR CHARINDEX(#{term.term,jdbcType=VARCHAR}, [guacamole_connection_history].connection_name) > 0
 
                     OR [guacamole_connection_history].connection_id IN (
                         SELECT connection_id
@@ -215,10 +212,10 @@
                         WHERE
                             <choose>
                                 <when test="caseSensitivity.caseSensitiveUsernames()">
-                                    CHARINDEX(#{term.term,jdbcType=VARCHAR} IN [guacamole_entity].name) > 0
+                                    CHARINDEX(#{term.term,jdbcType=VARCHAR}, [guacamole_entity].name) > 0
                                 </when>
                                 <otherwise>
-                                    CHARINDEX(LOWER(#{term.term,jdbcType=VARCHAR}) IN LOWER(guacamole_entity.name)) > 0
+                                    CHARINDEX(LOWER(#{term.term,jdbcType=VARCHAR}), LOWER(guacamole_entity.name)) > 0
                                 </otherwise>
                             </choose>
                             AND [guacamole_entity].type = 'USER'

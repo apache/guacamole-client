@@ -101,21 +101,14 @@
             <foreach collection="terms" item="term" open=" AND " separator=" AND ">
                 (
 
-                    guacamole_user_history.user_id IN (
-                        SELECT user_id
-                        FROM guacamole_user
-                        JOIN guacamole_entity ON guacamole_user.entity_id = guacamole_entity.entity_id
-                        WHERE
-                            <choose>
-                                <when test="caseSensitivity.caseSensitiveUsernames()">
-                                    POSITION(#{term.term,jdbcType=VARCHAR} IN guacamole_entity.name) > 0
-                                </when>
-                                <otherwise>
-                                    POSITION(LOWER(#{term.term,jdbcType=VARCHAR}) IN LOWER(guacamole_entity.name)) > 0
-                                </otherwise>
-                            </choose>
-                            AND guacamole_entity.type = 'USER'),
-                    )
+                    <choose>
+                        <when test="caseSensitivity.caseSensitiveUsernames()">
+                            POSITION(#{term.term,jdbcType=VARCHAR} IN guacamole_user_history.username) > 0
+                        </when>
+                        <otherwise>
+                            POSITION(LOWER(#{term.term,jdbcType=VARCHAR}) IN LOWER(guacamole_user_history.username)) > 0
+                        </otherwise>
+                    </choose>
 
                     <if test="term.startDate != null and term.endDate != null">
                         OR start_date BETWEEN #{term.startDate,jdbcType=TIMESTAMP} AND #{term.endDate,jdbcType=TIMESTAMP}
@@ -159,7 +152,7 @@
         <where>
 
             <!-- Restrict to readable users -->
-            guacamole_connection_history.user_id IN (
+            guacamole_user_history.user_id IN (
                 <include refid="org.apache.guacamole.auth.jdbc.user.UserMapper.getReadableIDs">
                     <property name="entityID" value="#{user.entityID,jdbcType=INTEGER}"/>
                     <property name="groups"   value="effectiveGroups"/>
@@ -171,10 +164,10 @@
                 AND
                 <choose>
                     <when test="caseSensitivity.caseSensitiveUsernames()">
-                        guacamole_entity.name = #{identifier,jdbcType=VARCHAR}
+                        guacamole_user_history.username = #{identifier,jdbcType=VARCHAR}
                     </when>
                     <otherwise>
-                        LOWER(guacamole_entity.name) = LOWER(#{identifier,jdbcType=VARCHAR})
+                        LOWER(guacamole_user_history.username) = LOWER(#{identifier,jdbcType=VARCHAR})
                     </otherwise>
                 </choose>
             </if>
