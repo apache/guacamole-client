@@ -150,7 +150,7 @@
         <where>
 
             <!-- Restrict to readable users -->
-            [guacamole_connection_history].user_id IN (
+            [guacamole_user_history].user_id IN (
                 <include refid="org.apache.guacamole.auth.jdbc.user.UserMapper.getReadableIDs">
                     <property name="entityID"        value="#{user.entityID,jdbcType=INTEGER}"/>
                     <property name="groups"          value="effectiveGroups"/>
@@ -162,10 +162,10 @@
                 AND
                 <choose>
                     <when test="caseSensitivity.caseSensitiveUsernames()">
-                        [guacamole_entity].name = #{identifier,jdbcType=VARCHAR}
+                        [guacamole_user_history].username = #{identifier,jdbcType=VARCHAR}
                     </when>
                     <otherwise>
-                        LOWER([guacamole_entity].name) = LOWER(#{identifier,jdbcType=VARCHAR})
+                        LOWER([guacamole_user_history].username) = LOWER(#{identifier,jdbcType=VARCHAR})
                     </otherwise>
                 </choose>
             </if>
@@ -180,10 +180,10 @@
                         WHERE
                             <choose>
                                 <when test="caseSensitivity.caseSensitiveUsernames()">
-                                    CHARINDEX(#{term.term,jdbcType=VARCHAR} IN [guacamole_entity].name) > 0
+                                    CHARINDEX(#{term.term,jdbcType=VARCHAR}, [guacamole_entity].name) > 0
                                 </when>
                                 <otherwise>
-                                    CHARINDEX(LOWER(#{term.term,jdbcType=VARCHAR}) IN LOWER([guacamole_entity].name)) > 0
+                                    CHARINDEX(LOWER(#{term.term,jdbcType=VARCHAR}), LOWER([guacamole_entity].name)) > 0
                                 </otherwise>
                             </choose>
                             AND [guacamole_entity].type = 'USER'
