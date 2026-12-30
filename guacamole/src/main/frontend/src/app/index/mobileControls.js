@@ -84,6 +84,42 @@ angular.module('client').directive('guacMobileViewport', [function() {
                 client.clientProperties.focused = true;
         });
 
+        /**
+         * Determine if the selected desktop has a per-connection pointer mode.
+         *
+         * @returns {Boolean}
+         *     Whether the focused client is a mobile desktop.
+         */
+        function hasMobileDesktopFocus() {
+            return scope.$root.mobileInput && scope.focusedClient &&
+                (scope.focusedClient.protocol === 'vnc' || scope.focusedClient.protocol === 'rdp');
+        }
+
+        /**
+         * Return the current tile’s pointer mode for the menu and toolbar.
+         *
+         * @returns {Boolean}
+         *     Whether direct pointing is selected.
+         */
+        scope.isAbsoluteMouse = function() {
+            return hasMobileDesktopFocus() ? !!scope.focusedClient.clientProperties.mobileDirectTouch
+                : scope.menu.emulateAbsoluteMouse;
+        };
+
+        /**
+         * Apply the selected input mode to the appropriate connection.
+         *
+         * @param {Boolean} absolute
+         *     Whether a touch should point directly at its location.
+         */
+        scope.setAbsoluteMouse = function(absolute) {
+            if (hasMobileDesktopFocus())
+                scope.focusedClient.clientProperties.mobileDirectTouch = absolute;
+            else
+                scope.menu.emulateAbsoluteMouse = absolute;
+        };
+
+
         var viewport = window.visualViewport || window;
         var keyboard = navigator.virtualKeyboard;
         var style = document.documentElement.style;

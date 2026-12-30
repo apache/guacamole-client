@@ -9,6 +9,10 @@
                         ng-attr-aria-expanded="{{ !!menu.shown }}" translate="CLIENT.ACTION_OPEN_MENU"></button>
                 <button type="button" guac-mobile-keyboard
                         ng-attr-aria-pressed="{{ showTextInput }}" translate="CLIENT.ACTION_TOGGLE_KEYBOARD"></button>
+                <button type="button" ng-if="(focusedClient.protocol === 'vnc' || focusedClient.protocol === 'rdp')"
+                        ng-click="setAbsoluteMouse(!isAbsoluteMouse())">
+                    {{ (isAbsoluteMouse() ? 'CLIENT.NAME_MOUSE_MODE_ABSOLUTE' : 'CLIENT.NAME_MOUSE_MODE_RELATIVE') | translate }}
+                </button>
             </div>
 
             <!-- Central portion of view -->
@@ -182,7 +186,7 @@
 
                         <!-- Touchscreen -->
                         <div class="choice">
-                            <input name="mouse-mode" ng-change="closeMenu()" ng-model="menu.emulateAbsoluteMouse" type="radio" ng-value="true" checked="checked" id="absolute">
+                            <input name="mouse-mode" type="radio" ng-checked="isAbsoluteMouse() === true" ng-click="setAbsoluteMouse(true); closeMenu()" id="absolute">
                             <div class="figure">
                                 <label for="absolute"><img src="images/settings/touchscreen.svg" alt="{{'CLIENT.NAME_MOUSE_MODE_ABSOLUTE' | translate}}"></label>
                                 <p class="caption"><label for="absolute">{{'CLIENT.HELP_MOUSE_MODE_ABSOLUTE' | translate}}</label></p>
@@ -191,7 +195,7 @@
 
                         <!-- Touchpad -->
                         <div class="choice">
-                            <input name="mouse-mode" ng-change="closeMenu()" ng-model="menu.emulateAbsoluteMouse" type="radio" ng-value="false" id="relative">
+                            <input name="mouse-mode" type="radio" ng-checked="isAbsoluteMouse() === false" ng-click="setAbsoluteMouse(false); closeMenu()" id="relative">
                             <div class="figure">
                                 <label for="relative"><img src="images/settings/touchpad.svg" alt="{{'CLIENT.NAME_MOUSE_MODE_RELATIVE' | translate}}"></label>
                                 <p class="caption"><label for="relative">{{'CLIENT.HELP_MOUSE_MODE_RELATIVE' | translate}}</label></p>

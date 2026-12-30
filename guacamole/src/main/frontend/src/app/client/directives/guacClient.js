@@ -132,6 +132,11 @@ angular.module('client').directive('guacClient', [function guacClient() {
          */
         const touch = new Guacamole.Touch(displayContainer);
 
+        // Mobile RDP uses the same local pointer modes as VNC, even if
+        // the server advertises native touch support.
+        const useRemoteTouch = () => $scope.client.multiTouchSupport &&
+            !($rootScope.mobileInput && $scope.client.protocol === 'rdp');
+
         /**
          * Whether clipboard synchronization is currently in progress.
          *
@@ -437,7 +442,7 @@ angular.module('client').directive('guacClient', [function guacClient() {
         // Update touch event handling depending on remote multi-touch
         // support and mouse emulation mode
         $scope.$watchGroup([
-                'client.multiTouchSupport',
+                useRemoteTouch,
                 'emulateAbsoluteMouse'
             ], function touchBehaviorChanged() {
 
@@ -447,7 +452,7 @@ angular.module('client').directive('guacClient', [function guacClient() {
             touchPad.offEach(['mousedown', 'mousemove', 'mouseup'], handleEmulatedMouseEvent);
 
             // Directly forward local touch events
-            if ($scope.client.multiTouchSupport)
+            if (useRemoteTouch())
                 touch.onEach(['touchstart', 'touchmove', 'touchend'], handleTouchEvent);
 
             // Switch to touchscreen if mouse emulation is required and
@@ -566,7 +571,7 @@ angular.module('client').directive('guacClient', [function guacClient() {
 
             // Do not handle pinch gestures if they would conflict with remote
             // handling of similar gestures
-            if ($scope.client.multiTouchSupport > 1)
+            if (useRemoteTouch() && $scope.client.multiTouchSupport > 1)
                 return false;
 
             // Do not handle pinch gestures while relative mouse is in use (2+
