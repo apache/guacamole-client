@@ -189,15 +189,9 @@ public class TokenFilterGrammarTest {
     }
 
     /**
-     * Verifies that repeated tokens separated by at least one character are
-     * each substituted.
-     *
-     * Note that two directly adjacent tokens are NOT both substituted. The
-     * token pattern matches a single character preceding each token in order
-     * to detect escaping, and for adjacent tokens that character is consumed
-     * from the preceding match, leaving the second token unmatched and
-     * therefore literal. This is existing behavior, recorded here so that it
-     * is not altered unintentionally.
+     * Verifies that repeated tokens are each substituted, whether separated by
+     * other text or directly adjacent, and that escaping a token does not
+     * affect a token which immediately follows it.
      */
     @Test
     public void testAdjacentAndRepeatedTokens() {
@@ -209,9 +203,13 @@ public class TokenFilterGrammarTest {
         assertEquals("xValue-of-Cyvalue-of-cz",
                 filter.filter("x${TOKEN_C}y${TOKEN_C:LOWER}z"));
 
-        // Directly adjacent tokens: only the first is substituted
-        assertEquals("Value-of-C${TOKEN_C}",
+        // Directly adjacent tokens are each substituted
+        assertEquals("Value-of-CValue-of-C",
                 filter.filter("${TOKEN_C}${TOKEN_C}"));
+
+        // Only the escaped token is literal, not the token following it
+        assertEquals("${TOKEN_C}Value-of-C",
+                filter.filter("$${TOKEN_C}${TOKEN_C}"));
 
     }
 
