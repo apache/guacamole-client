@@ -1,0 +1,184 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+.mobile-client-toolbar,
+.text-input .mobile-navigation-key {
+    display: none;
+}
+
+@media (pointer: coarse) {
+    body {
+        --mobile-toolbar-height: 52px;
+    }
+
+    body.client .viewport {
+        position: fixed;
+        top: var(--guac-visible-top, 0px);
+        bottom: auto;
+        left: var(--guac-visible-left, 0px);
+        right: auto;
+        /* The upstream inline dimensions track the layout viewport. */
+        width: var(--guac-visible-width, 100%) !important;
+        height: var(--guac-visible-height, 100%) !important;
+    }
+
+    /* Keep the toggle reachable while either menu is open. */
+    #guac-menu,
+    #filesystem-menu {
+        top: var(--mobile-toolbar-height);
+        height: calc(100% - var(--mobile-toolbar-height));
+    }
+
+    .mobile-client-toolbar {
+        display: flex;
+        align-items: center;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        gap: 2px;
+        min-height: var(--mobile-toolbar-height);
+        padding: 4px 52px 4px 4px;
+        box-sizing: border-box;
+        background: #252b35;
+        color: #fff;
+    }
+
+    .mobile-client-toolbar button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        margin: 0;
+        padding: 4px 6px;
+        border: 1px solid transparent;
+        border-radius: 4px;
+        box-sizing: border-box;
+        background: transparent;
+        color: inherit;
+        white-space: nowrap;
+        flex: none;
+        font: inherit;
+        font-size: 0.9375em;
+        text-align: center;
+        text-decoration: none;
+        text-shadow: none;
+        box-shadow: none;
+        touch-action: manipulation;
+    }
+
+    .mobile-client-toolbar [aria-pressed="true"] {
+        background: #45556a;
+        border-color: #8195af;
+    }
+
+    .mobile-client-toolbar button:disabled {
+        opacity: 0.5;
+    }
+
+    .mobile-client-toolbar :focus-visible,
+    .text-input-buttons button:focus-visible {
+        outline: 2px solid #9ecaff;
+        outline-offset: -2px;
+    }
+
+    .client-view .client-body {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .client-view .client-bottom {
+        flex: none;
+        min-width: 0;
+        position: relative;
+    }
+
+    .client-view .text-input-container {
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        background: #252b35;
+    }
+
+    .client-view .client-main {
+        touch-action: none;
+    }
+
+    .text-input {
+        position: relative;
+        padding: 4px 0;
+        box-sizing: border-box;
+        background: #252b35;
+    }
+
+    .text-input .text-input-field {
+        /* Keep the native input focusable while the remote terminal shows its echo. */
+        position: absolute;
+        left: 4px;
+        bottom: 4px;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .text-input .target {
+        position: absolute;
+        inset: 0;
+        height: 100%;
+        padding: 0;
+        font-size: 16px;
+    }
+
+    .text-input .text-input-buttons {
+        display: flex;
+        flex: 1 1 auto;
+        min-width: 0;
+        gap: 3px;
+        padding: 0 4px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        touch-action: pan-x;
+    }
+
+    .text-input .mobile-navigation-key {
+        display: block;
+    }
+
+    .text-input .text-input-buttons button {
+        flex: 0 0 auto;
+        min-width: 44px;
+        max-width: none;
+        min-height: 44px;
+        margin: 0;
+        padding: 0 8px;
+        border: 1px solid #657181;
+        background: #303b4b;
+        color: #f0f3f8;
+        text-shadow: none;
+        white-space: nowrap;
+        touch-action: pan-x;
+    }
+
+    .text-input .text-input-buttons button:active,
+    .text-input .text-input-buttons button.pressed {
+        border-color: #9ecaff;
+        background: #45556a;
+    }
+
+}

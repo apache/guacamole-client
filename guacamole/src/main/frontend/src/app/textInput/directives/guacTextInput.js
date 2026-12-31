@@ -114,6 +114,13 @@ angular.module('textInput').directive('guacTextInput', [function guacTextInput()
             $scope.ctrlPressed = false;
 
             /**
+             * Whether the sticky Shift key is pressed.
+             *
+             * @type Boolean
+             */
+            $scope.shiftPressed = false;
+
+            /**
              * The text area input target.
              *
              * @type Element
@@ -263,6 +270,7 @@ angular.module('textInput').directive('guacTextInput', [function guacTextInput()
                 $scope.$apply(function clearAllStickyKeys() {
                     $scope.altPressed = false;
                     $scope.ctrlPressed = false;
+                    $scope.shiftPressed = false;
                 });
 
             };

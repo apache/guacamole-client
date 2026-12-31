@@ -1124,6 +1124,20 @@ Guacamole.Mouse.Touchscreen = function Touchscreen(element) {
     var gesture_in_progress = false;
 
     /**
+     * Whether the second touch has moved beyond the click threshold.
+     *
+     * @type {!boolean}
+     */
+    var dragging = false;
+
+    /**
+     * Start time of the current touch in milliseconds since the Unix epoch.
+     *
+     * @type {!number}
+     */
+    var started = 0;
+
+    /**
      * The start X location of a gesture.
      *
      * @private
@@ -1227,6 +1241,7 @@ Guacamole.Mouse.Touchscreen = function Touchscreen(element) {
     function end_gesture() {
         window.clearTimeout(click_release_timeout);
         window.clearTimeout(long_press_timeout);
+        guac_touchscreen.release(Guacamole.Mouse.State.Buttons.LEFT);
         gesture_in_progress = false;
     }
 
@@ -1244,6 +1259,14 @@ Guacamole.Mouse.Touchscreen = function Touchscreen(element) {
 
         // Long-press, if any, is over
         window.clearTimeout(long_press_timeout);
+
+        // A held or moved second touch completes the original press.
+        if (guac_touchscreen.currentState.left && (dragging ||
+                Date.now() - started > guac_touchscreen.clickTimingThreshold)) {
+            e.preventDefault();
+            end_gesture();
+            return;
+        }
 
         // Always release mouse button if pressed
         guac_touchscreen.release(Guacamole.Mouse.State.Buttons.LEFT, e);
@@ -1288,6 +1311,11 @@ Guacamole.Mouse.Touchscreen = function Touchscreen(element) {
         // Keep button pressed if tap after left click
         window.clearTimeout(click_release_timeout);
 
+        dragging = false;
+        started = Date.now();
+        if (guac_touchscreen.currentState.left)
+            return;
+
         // Click right button if this turns into a long-press
         long_press_timeout = window.setTimeout(function() {
             var touch = e.touches[0];
@@ -1297,6 +1325,8 @@ Guacamole.Mouse.Touchscreen = function Touchscreen(element) {
         }, guac_touchscreen.longPressThreshold);
 
     }, false);
+
+    element.addEventListener("touchcancel", end_gesture, false);
 
     element.addEventListener("touchmove", function(e) {
 
@@ -1316,6 +1346,7 @@ Guacamole.Mouse.Touchscreen = function Touchscreen(element) {
 
         // Update mouse position if dragging
         if (guac_touchscreen.currentState.left) {
+            dragging = dragging || finger_moved(e);
 
             e.preventDefault();
 

@@ -58,9 +58,13 @@
     "CLIENT" : {
 
         "ACTION_DISCONNECT"                : "Desconnecta",
+        "ACTION_OPEN_MENU"                 : "Menú",
         "ACTION_RECONNECT"                 : "Torneu a connectar",
         "ACTION_SHOW_CLIPBOARD"            : "Feu clic per veure les dades del porta-retalls.",
+        "ACTION_TOGGLE_KEYBOARD"           : "Teclat",
         "ACTION_UPLOAD_FILES"              : "Carregueu fitxers",
+        "ACTION_ZOOM_IN"                   : "Amplia",
+        "ACTION_ZOOM_OUT"                  : "Redueix",
 
         "DIALOG_HEADER_CONNECTING"       : "Connectant",
         "DIALOG_HEADER_CONNECTION_ERROR" : "Error de connexió",
@@ -105,6 +109,7 @@
         "ERROR_UPLOAD_31D"     : "Actualment s'estan transferint massa fitxers. Espereu que es completin les transferències existents i, després, torneu-ho a provar.",
         "ERROR_UPLOAD_DEFAULT" : "S'ha produït un error intern al servidor Guacamole i s'ha acabat la connexió. Si el problema continua, aviseu l'administrador del sistema o comproveu els registres del sistema.",
 
+        "FIELD_HEADER_REMOTE_INPUT" : "Entrada de teclat remota",
         "HELP_CLIPBOARD"           : "Aquí apareixerà un text copiat/tallat dins de Guacamole. Els canvis al text següent afectaran el porta-retalls remot.",
         "HELP_INPUT_METHOD_NONE"   : "No s'utilitza cap mètode d'entrada. S'accepta l'entrada de teclat des d'un teclat físic connectat.",
         "HELP_INPUT_METHOD_OSK"    : "Mostra i accepta l'entrada del teclat integrat de Guacamole a la pantalla. El teclat a la pantalla permet escriure combinacions de tecles que, d'una altra manera, poden ser impossibles (com ara Ctrl-Alt-Del).",
@@ -124,8 +129,18 @@
         "NAME_INPUT_METHOD_TEXT"   : "Entrada de text",
         "NAME_KEY_CTRL"            : "Ctrl",
         "NAME_KEY_ALT"             : "Alt",
+        "NAME_KEY_DOWN"            : "Avall",
+        "NAME_KEY_END"             : "Fi",
+        "NAME_KEY_ENTER"           : "Retorn",
         "NAME_KEY_ESC"             : "Esc",
+        "NAME_KEY_HOME"            : "Inici",
+        "NAME_KEY_LEFT"            : "Esquerra",
+        "NAME_KEY_PAGE_DOWN"       : "Pàgina avall",
+        "NAME_KEY_PAGE_UP"         : "Pàgina amunt",
+        "NAME_KEY_RIGHT"           : "Dreta",
+        "NAME_KEY_SHIFT"           : "Maj",
         "NAME_KEY_TAB"             : "Tab",
+        "NAME_KEY_UP"              : "Amunt",
         "NAME_MOUSE_MODE_ABSOLUTE" : "Pantalla tàctil",
         "NAME_MOUSE_MODE_RELATIVE" : "Touchpad",
 

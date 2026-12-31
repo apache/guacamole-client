@@ -1,3 +1,4 @@
-<button class="key" ng-mousedown="updateKey($event)" ng-class="{pressed: pressed, sticky: sticky}">
+<button type="button" class="key" ng-attr-aria-pressed="{{ sticky ? pressed || false : undefined }}"
+        ng-click="$event.detail === 0 && updateKey($event)" ng-mousedown="updateKey($event)" ng-class="{pressed: pressed, sticky: sticky}">
     {{text | translate}}
 </button>
