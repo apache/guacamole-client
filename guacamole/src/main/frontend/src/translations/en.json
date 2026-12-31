@@ -159,6 +159,7 @@
         "NAME_KEY_PAGE_DOWN"       : "Page Down",
         "NAME_KEY_PAGE_UP"         : "Page Up",
         "NAME_KEY_RIGHT"           : "Right arrow",
+        "NAME_KEY_SHIFT"           : "Shift",
         "NAME_KEY_TAB"             : "Tab",
         "NAME_KEY_UP"              : "Up arrow",
         "NAME_MOUSE_MODE_ABSOLUTE" : "Touchscreen",

@@ -139,6 +139,7 @@
         "NAME_KEY_PAGE_DOWN"       : "다음 페이지",
         "NAME_KEY_PAGE_UP"         : "이전 페이지",
         "NAME_KEY_RIGHT"           : "오른쪽 화살표",
+        "NAME_KEY_SHIFT"           : "Shift",
         "NAME_KEY_TAB"             : "Tab",
         "NAME_KEY_UP"              : "위쪽 화살표",
         "NAME_MOUSE_MODE_ABSOLUTE" : "터치 스크린",

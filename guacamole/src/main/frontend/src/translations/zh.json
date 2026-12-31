@@ -156,6 +156,7 @@
         "NAME_KEY_PAGE_DOWN"       : "下一页",
         "NAME_KEY_PAGE_UP"         : "上一页",
         "NAME_KEY_RIGHT"           : "向右",
+        "NAME_KEY_SHIFT"           : "Shift",
         "NAME_KEY_TAB"             : "Tab",
         "NAME_KEY_UP"              : "向上",
         "NAME_MOUSE_MODE_ABSOLUTE" : "触摸屏",

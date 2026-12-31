@@ -76,9 +76,10 @@ angular.module('textInput').directive('guacTextModifiers', ['$rootScope', functi
         function suspendInput() {
             composing = false;
             cancelFlush();
-            if (scope.ctrlPressed || scope.altPressed) {
+            if (scope.ctrlPressed || scope.altPressed || scope.shiftPressed) {
                 scope.ctrlPressed = false;
                 scope.altPressed = false;
+                scope.shiftPressed = false;
                 scope.$evalAsync(angular.noop);
             }
         }
@@ -100,9 +101,11 @@ angular.module('textInput').directive('guacTextModifiers', ['$rootScope', functi
         window.addEventListener('orientationchange', suspendInput);
 
         scope.$on('guacSyntheticKeyup', function(event, keysym) {
-            if ($rootScope.mobileInput && keysym !== 0xFFE3 && keysym !== 0xFFE9) {
+            if ($rootScope.mobileInput && keysym !== 0xFFE1
+                    && keysym !== 0xFFE3 && keysym !== 0xFFE9) {
                 scope.ctrlPressed = false;
                 scope.altPressed = false;
+                scope.shiftPressed = false;
             }
         });
 
@@ -115,6 +118,8 @@ angular.module('textInput').directive('guacTextModifiers', ['$rootScope', functi
             document.removeEventListener('visibilitychange', visibilityChanged);
             window.removeEventListener('pagehide', suspendInput);
             window.removeEventListener('orientationchange', suspendInput);
+            if (scope.shiftPressed)
+                $rootScope.$broadcast('guacSyntheticKeyup', 0xFFE1);
             if (scope.ctrlPressed)
                 $rootScope.$broadcast('guacSyntheticKeyup', 0xFFE3);
             if (scope.altPressed)

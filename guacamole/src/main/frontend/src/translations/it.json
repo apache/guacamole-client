@@ -151,6 +151,7 @@
         "NAME_KEY_PAGE_DOWN"       : "Pagina giù",
         "NAME_KEY_PAGE_UP"         : "Pagina su",
         "NAME_KEY_RIGHT"           : "Destra",
+        "NAME_KEY_SHIFT"           : "Maiusc",
         "NAME_KEY_TAB"             : "Tab",
         "NAME_KEY_UP"              : "Su",
         "NAME_MOUSE_MODE_ABSOLUTE" : "Touchscreen",
