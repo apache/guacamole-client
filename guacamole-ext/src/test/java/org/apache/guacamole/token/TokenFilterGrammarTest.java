@@ -161,6 +161,31 @@ public class TokenFilterGrammarTest {
     }
 
     /**
+     * Verifies that URL-like tokens whose paths contain placeholders are
+     * recognized as tokens, with the placeholder forming part of the name.
+     */
+    @Test
+    public void testPlaceholdersWithinUrlTokens() throws GuacamoleException {
+
+        TokenFilter filter = createFilter();
+        filter.setToken("token://path/{USERNAME}/a{GUAC_USERNAME}b", "Nested");
+
+        assertEquals("NESTED-Value-of-C", filter.filterStrict(
+                "${token://path/{USERNAME}/a{GUAC_USERNAME}b:UPPER}-${TOKEN_C}"));
+        assertEquals("${token://path/{USERNAME}}",
+                filter.filter("$${token://path/{USERNAME}}"));
+
+        try {
+            filter.filterStrict("${token://path/{HOSTNAME}}");
+            fail("An undefined token must be reported under strict mode.");
+        }
+        catch (GuacamoleTokenUndefinedException e) {
+            assertEquals("token://path/{HOSTNAME}", e.getTokenName());
+        }
+
+    }
+
+    /**
      * Verifies that literal braces appearing within a value, whether balanced
      * or unbalanced, do not affect the interpretation of surrounding tokens.
      */

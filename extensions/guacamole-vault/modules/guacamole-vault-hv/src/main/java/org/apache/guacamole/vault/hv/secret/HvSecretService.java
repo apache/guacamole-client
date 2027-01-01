@@ -340,8 +340,7 @@ public class HvSecretService implements VaultSecretService {
                     continue;
 
                 final String notation = matcher.group(1);
-                // TokenFilter cannot substitute names containing nested placeholders.
-                if (notation.contains("{") || usernameTokens.containsKey(notation))
+                if (usernameTokens.containsKey(notation))
                     continue;
 
                 final String finalName = prepareToken(notation, userContext, config, filter);
@@ -427,15 +426,6 @@ public class HvSecretService implements VaultSecretService {
         final String username = config.getParameter("username");
         if (username == null)
             return "";
-
-        // TokenFilter does not recognize Vault tokens containing nested
-        // placeholders, and would otherwise leave them undetected.
-        final Matcher matcher = VAULT_TOKEN_PATTERN.matcher(username);
-        while (matcher.find()) {
-            if (matcher.group(1).contains("{")
-                    && (matcher.start() == 0 || username.charAt(matcher.start() - 1) != '$'))
-                return null;
-        }
 
         try {
             return filter.filterStrict(username);

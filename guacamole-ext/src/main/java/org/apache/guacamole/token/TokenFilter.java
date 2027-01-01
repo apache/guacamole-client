@@ -48,7 +48,8 @@ public class TokenFilter {
      */
     private final Pattern tokenPattern = Pattern.compile( "(.*?)(^|.)"
             + "(\\$\\{([A-Za-z0-9_]+(?!://)(?=(?::[^:}]*)?\\})|"
-            + "[a-z]+:\\/(?:\\/[a-zA-Z0-9_-]+)+"
+            // URL-like path segments may include placeholders like {USERNAME}
+            + "[a-z]+:\\/(?:\\/(?:[a-zA-Z0-9_-]++|\\{[A-Z_]+\\})++)+"
             + "(?:\\?(?:[^=&?#\\}\\s]+=[^&#:\\}\\s]*(?:&[^=&?#\\}\\s]+=[^&#:\\}\\s]*)*)?)?)"
             + "(\\:([^:}]*))?\\})");
 
