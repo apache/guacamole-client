@@ -88,6 +88,7 @@ public class HvClientCacheTest {
     private final AtomicInteger ldapLeaseDuration = new AtomicInteger(30);
     private final AtomicInteger ldapCheckouts = new AtomicInteger();
     private final AtomicInteger cacheLifetime = new AtomicInteger(5000);
+    private final AtomicInteger requestTimeout = new AtomicInteger(5000);
     private final AtomicInteger connectionTimeoutReads = new AtomicInteger();
     private final AtomicReference<String> sshType = new AtomicReference<>(HvSshKeys.EC);
     private final BlockingQueue<String> checkedIn = new LinkedBlockingQueue<>();
@@ -188,7 +189,7 @@ public class HvClientCacheTest {
 
             @Override
             public int getRequestTimeout() {
-                return DEFAULT_REQUEST_TIMEOUT;
+                return requestTimeout.get();
             }
 
             @Override
@@ -306,17 +307,19 @@ public class HvClientCacheTest {
     }
 
     /**
-     * Verify a Vault-backed username is resolved before the certificate,
-     * without blocking the call that starts the lookups.
+     * Verify a Vault-backed username, including one with a nested placeholder,
+     * is resolved before the certificate without blocking the call that starts
+     * the lookups.
      */
     @Test
     public void testSshPrincipalUsesVaultUsername() throws Exception {
         client.multipleEngines = true;
         final HvSecretService service = createSecretService();
         final GuacamoleConfiguration config = new GuacamoleConfiguration();
-        final String usernameToken = "vault://secret/records/item";
+        final String usernameToken = "vault://secret/{HOSTNAME}/item";
         final String privateToken = "vault://ssh/issue/role/private_key";
         final String publicToken = "vault://ssh/issue/role/signed_key";
+        config.setParameter("hostname", "records");
         config.setParameter("username", "prefix-${" + usernameToken + ":UPPER}-${GUAC_USERNAME}");
         config.setParameter("private-key", "${" + privateToken + "}");
         config.setParameter("public-key", "${" + publicToken + "}");
@@ -515,6 +518,25 @@ public class HvClientCacheTest {
 
         assertEquals("Expected the cached record to avoid a second request: " + requestPaths,
                 1, secretRequestCount.get());
+    }
+
+    /**
+     * Verify a lookup is bounded by the request timeout rather than by the
+     * cache lifetime.
+     *
+     * @throws Exception
+     *     If the lookup does not complete.
+     */
+    @Test
+    public void testLookupOutlivesShortCacheLifetime() throws Exception {
+        cacheLifetime.set(100);
+        final java.util.concurrent.CompletableFuture<String> secret = client.getSecret(
+                "vault://secret/records/item", "user", "slow-key", null);
+        assertTrue(requestReceived.await(5, TimeUnit.SECONDS));
+        Thread.sleep(500);
+        assertFalse(secret.isDone());
+        allowResponse.countDown();
+        assertEquals("item-value", secret.get(5, TimeUnit.SECONDS));
     }
 
     /**
@@ -917,7 +939,7 @@ public class HvClientCacheTest {
     @Test
     public void testLateCheckoutIsReleased() throws Exception {
         useLdap();
-        cacheLifetime.set(1000);
+        requestTimeout.set(1000);
         final CountDownLatch gate = new CountDownLatch(1);
         allowCheckout.set(gate);
         try {
@@ -942,7 +964,7 @@ public class HvClientCacheTest {
     @Test
     public void testLateCheckoutAfterSuccessfulAttempt() throws Exception {
         useLdap();
-        cacheLifetime.set(1000);
+        requestTimeout.set(1000);
         final CountDownLatch gate = new CountDownLatch(1);
         allowCheckout.set(gate);
         final GuacamoleTunnel connected;

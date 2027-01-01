@@ -500,14 +500,7 @@ public class HvClient implements AutoCloseable {
             return CompletableFuture.completedFuture(secretNode.asText());
         }
         
-        long cacheLifetimeTmp;
-        try {
-            cacheLifetimeTmp = (long) confService.getVaultCacheLifetime();
-        }
-        catch (GuacamoleException e) {
-            cacheLifetimeTmp = 5000L;
-        }
-        final long cacheLifetime = cacheLifetimeTmp;
+        final long requestTimeout = confService.getRequestTimeout();
 
         // Cache miss, either get an existing in-flight request or create a new one
         final String inFlightKey = scopedKey == null ? cacheKey : scopedKey;
@@ -543,7 +536,7 @@ public class HvClient implements AutoCloseable {
                 return record.checkout == null
                         ? new SecretRecord(record.data, null, cacheKey, username) : record;
             })
-            .orTimeout(cacheLifetime, TimeUnit.MILLISECONDS)
+            .orTimeout(requestTimeout, TimeUnit.MILLISECONDS)
             .whenComplete((record, ex) -> {
                 if (ex != null)
                     lookup.fail();
