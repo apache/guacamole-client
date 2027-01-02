@@ -184,7 +184,7 @@
 
         "FIELD_PLACEHOLDER_FILTER" : "@:APP.FIELD_PLACEHOLDER_FILTER",
 
-        "INFO_ACTIVE_USER_COUNT" : "@:APP.INFO_ACTIVE_USER_COUNT",
+        "INFO_ACTIVE_USER_COUNT" : "{USERS} {USERS, plural, one{usuário} other{usuários}}",
 
         "INFO_NO_RECENT_CONNECTIONS" : "Nenhuma conexão recente.",
         

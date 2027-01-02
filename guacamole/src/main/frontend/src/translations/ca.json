@@ -249,6 +249,7 @@
 
     "HOME" : {
 
+        "INFO_ACTIVE_USER_COUNT"     : "{USERS} {USERS, plural, one{usuari} other{usuaris}}",
         "INFO_NO_RECENT_CONNECTIONS" : "No hi ha connexions recents.",
         
         "PASSWORD_CHANGED" : "S'ha canviat la contrasenya.",
