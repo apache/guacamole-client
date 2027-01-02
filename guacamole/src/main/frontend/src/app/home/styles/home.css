@@ -52,7 +52,31 @@ div.recent-connections div.connection {
     position: relative;
 }
 
-a.home-connection, .empty.balancer a.home-connection-group {
+.all-connections .caption > ng-include {
+    flex: 1;
+    min-width: 0;
+}
+
+a.home-connection {
+    display: flex;
+    align-items: center;
+}
+
+a.home-connection .icon {
+    flex-shrink: 0;
+}
+
+a.home-connection .name {
+    overflow-wrap: anywhere;
+}
+
+a.home-connection .activeUserCount {
+    margin-left: auto;
+    padding-left: 1em;
+    white-space: nowrap;
+}
+
+.empty.balancer a.home-connection-group {
     display: block;
 }
 
