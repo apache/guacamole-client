@@ -17,6 +17,8 @@
  * under the License.
  */
 
+import installTerminalLinks from "./terminalLinks";
+
 /**
  * The controller for the page used to connect to a connection or balancing group.
  */
@@ -53,6 +55,8 @@ angular.module('client').controller('clientController', ['$scope', '$routeParams
      * @type Number
      */
     var MENU_DRAG_DELTA = 64;
+
+    installTerminalLinks($scope);
 
     /**
      * The maximum X location of the start of a drag gesture for that gesture
