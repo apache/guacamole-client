@@ -69,9 +69,11 @@ angular.module('auth').factory('authenticationService', ['$injector',
 
     // Required services
     var $q                  = $injector.get('$q');
+    var $log                = $injector.get('$log');
     var $rootScope          = $injector.get('$rootScope');
     var localStorageService = $injector.get('localStorageService');
     var requestService      = $injector.get('requestService');
+    var $window             = $injector.get('$window');
 
     var service = {};
 
@@ -90,6 +92,14 @@ angular.module('auth').factory('authenticationService', ['$injector',
      * @type String
      */
     var AUTH_TOKEN_STORAGE_KEY = 'GUAC_AUTH_TOKEN';
+
+    /**
+     * To avoid stale copies of the originalUri to persist over long or timed
+     * out IdP redirections, we limit their validity to 10 minutes.
+     *
+     * @type Number
+     */
+    var MAX_ORIGINAL_URI_AGE = 600000;
 
     /**
      * Retrieves the authentication result cached in memory. If the user has not
@@ -186,6 +196,9 @@ angular.module('auth').factory('authenticationService', ['$injector',
      */
     service.authenticate = function authenticate(parameters) {
 
+        // Capture the route before authentication or an IdP redirect changes it
+        var route = $window.location.hash.split('?')[0];
+
         // Coerce received parameters object into a Promise, if it isn't
         // already a Promise
         parameters = $q.resolve(parameters);
@@ -246,6 +259,26 @@ angular.module('auth').factory('authenticationService', ['$injector',
 
         // ... if authentication fails, propogate failure to returned promise
         ['catch'](requestService.createErrorCallback(function authenticationFailed(error) {
+
+            // Preserve the original route before displaying a login form or
+            // redirecting to an identity provider. Browser sessionStorage
+            // survives the full-page redirect, unlike sessionStorageFactory.
+            if ((error.type === Error.Type.INVALID_CREDENTIALS
+                    || error.type === Error.Type.INSUFFICIENT_CREDENTIALS)
+                    && route && route !== '#/login' && route !== '#/logout'
+                    && /^#\/[A-Za-z0-9_.-][A-Za-z0-9_./-]*$/.test(route)) {
+                try {
+                    var existing = JSON.parse($window.sessionStorage.getItem('guacOriginalUri'));
+                    if (!existing || !existing.timestamp
+                            || (Date.now() - existing.timestamp) > MAX_ORIGINAL_URI_AGE) {
+                        $window.sessionStorage.setItem('guacOriginalUri',
+                            JSON.stringify({route : route, timestamp : Date.now()}));
+                    }
+                }
+                catch (e) {
+                    $log.warn('Unable to preserve original route for login.', e);
+                }
+            }
 
             // Notify of generic login failure, for any event consumers that
             // wish to handle all types of failures at once
